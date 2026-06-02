@@ -11,6 +11,8 @@ import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -649,61 +651,347 @@ fun ExplorerScreen(
         )
     }
 
-    // 8. Move Note Selector Layout Dialog
+    // 8. Move Note Selector Layout Dialog with interactive subfolder navigation browser
     if (showMoveNoteDialog && selectedNoteForActions != null) {
-        // Collect all folders hierarchically
-        val allFolders by viewModel.foldersFlow.collectAsState()
+        val note = selectedNoteForActions!!
+        // Starts at the note's current folder
+        var dialogCurrentFolderId by remember { mutableStateOf<Long?>(note.folderId) }
+        val allFolders by viewModel.allFoldersFlow.collectAsState()
+
+        // Path of folders leading from root down to dialogCurrentFolderId
+        val parentPath = remember(dialogCurrentFolderId, allFolders) {
+            val path = mutableListOf<FolderEntity>()
+            var currId = dialogCurrentFolderId
+            while (currId != null) {
+                val folder = allFolders.find { it.id == currId }
+                if (folder != null) {
+                    path.add(0, folder)
+                    currId = folder.parentId
+                } else {
+                    break
+                }
+            }
+            path
+        }
+
+        // Subfolders of this parent directory only
+        val currentSubfolders = remember(dialogCurrentFolderId, allFolders) {
+            allFolders.filter { it.parentId == dialogCurrentFolderId }
+        }
+
+        var showInlineCreateField by remember { mutableStateOf(false) }
+        var inlineNewFolderName by remember { mutableStateOf("") }
+
         AlertDialog(
             onDismissRequest = { showMoveNoteDialog = false },
-            title = { Text(Translations.get("select_target_folder", isFarsi)) },
-            text = {
-                LazyColumn(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(260.dp),
-                    verticalArrangement = Arrangement.spacedBy(4.dp)
+            title = {
+                Column(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalAlignment = if (isFarsi) Alignment.End else Alignment.Start
                 ) {
-                    item {
-                        Button(
+                    Text(
+                        text = Translations.get("file_browser_title", isFarsi),
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                    Spacer(modifier = Modifier.height(4.dp))
+                    Text(
+                        text = if (isFarsi) "یادداشت فعلی: ${note.title}" else "Current Note: ${note.title}",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.secondary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+            },
+            text = {
+                Column(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    // Path Navigator Bar
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f), RoundedCornerShape(8.dp))
+                            .padding(4.dp)
+                    ) {
+                        Row(
                             modifier = Modifier.fillMaxWidth(),
-                            colors = ButtonDefaults.buttonColors(
-                                containerColor = if (selectedNoteForActions!!.folderId == null) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant,
-                                contentColor = if (selectedNoteForActions!!.folderId == null) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant
-                            ),
-                            onClick = {
-                                viewModel.moveNote(selectedNoteForActions!!.id, null)
-                                showMoveNoteDialog = false
-                            }
+                            verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Icon(Icons.Default.Folder, contentDescription = null)
-                            Spacer(modifier = Modifier.width(8.dp))
-                            Text(Translations.get("root_folder", isFarsi))
+                            // "Go Up" Button block
+                            IconButton(
+                                onClick = {
+                                    dialogCurrentFolderId = if (parentPath.size >= 2) {
+                                        parentPath[parentPath.size - 2].id
+                                    } else {
+                                        null
+                                    }
+                                },
+                                enabled = dialogCurrentFolderId != null,
+                                modifier = Modifier.size(36.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.ArrowUpward,
+                                    contentDescription = Translations.get("go_up", isFarsi),
+                                    tint = if (dialogCurrentFolderId != null) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.3f),
+                                    modifier = Modifier.size(20.dp)
+                                )
+                            }
+
+                            Spacer(modifier = Modifier.width(4.dp))
+
+                            // Breadcrumbs Trail
+                            Row(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .horizontalScroll(rememberScrollState()),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.Start
+                            ) {
+                                // Root button
+                                TextButton(
+                                    onClick = { dialogCurrentFolderId = null },
+                                    contentPadding = PaddingValues(horizontal = 4.dp),
+                                    modifier = Modifier.height(28.dp)
+                                ) {
+                                    Text(
+                                        text = Translations.get("root_folder", isFarsi),
+                                        fontWeight = if (dialogCurrentFolderId == null) FontWeight.ExtraBold else FontWeight.Normal,
+                                        fontSize = 11.sp,
+                                        color = if (dialogCurrentFolderId == null) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+
+                                parentPath.forEach { folderObj ->
+                                    Text(
+                                        text = "/",
+                                        fontSize = 10.sp,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f),
+                                        modifier = Modifier.padding(horizontal = 2.dp)
+                                    )
+                                    TextButton(
+                                        onClick = { dialogCurrentFolderId = folderObj.id },
+                                        contentPadding = PaddingValues(horizontal = 4.dp),
+                                        modifier = Modifier.height(28.dp)
+                                    ) {
+                                        Text(
+                                            text = folderObj.name,
+                                            fontWeight = if (dialogCurrentFolderId == folderObj.id) FontWeight.ExtraBold else FontWeight.Normal,
+                                            fontSize = 11.sp,
+                                            color = if (dialogCurrentFolderId == folderObj.id) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                    }
+                                }
+                            }
+
+                            VerticalDivider(modifier = Modifier.height(24.dp).padding(horizontal = 4.dp), color = MaterialTheme.colorScheme.outlineVariant)
+
+                            // Add New Folder Inline Toggle
+                            IconButton(
+                                onClick = {
+                                    showInlineCreateField = !showInlineCreateField
+                                    inlineNewFolderName = ""
+                                },
+                                modifier = Modifier.size(36.dp)
+                            ) {
+                                Icon(
+                                    imageVector = if (showInlineCreateField) Icons.Default.Close else Icons.Default.CreateNewFolder,
+                                    contentDescription = "New folder",
+                                    tint = MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier.size(20.dp)
+                                )
+                            }
                         }
                     }
-                    items(allFolders) { folder ->
-                        if (folder.id != selectedNoteForActions!!.folderId) {
-                            Button(
-                                modifier = Modifier.fillMaxWidth(),
-                                colors = ButtonDefaults.buttonColors(
-                                    containerColor = MaterialTheme.colorScheme.surfaceVariant,
-                                    contentColor = MaterialTheme.colorScheme.onSurfaceVariant
-                                ),
-                                onClick = {
-                                    viewModel.moveNote(selectedNoteForActions!!.id, folder.id)
-                                    showMoveNoteDialog = false
-                                }
+
+                    // Inline Folder Creator Panel
+                    if (showInlineCreateField) {
+                        Card(
+                            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.3f)),
+                            modifier = Modifier.fillMaxWidth().animateContentSize()
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(6.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
                             ) {
-                                Icon(Icons.Default.DriveFileMove, contentDescription = null)
-                                Spacer(modifier = Modifier.width(8.dp))
-                                Text(folder.name, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                OutlinedTextField(
+                                    value = inlineNewFolderName,
+                                    onValueChange = { inlineNewFolderName = it },
+                                    placeholder = { Text(Translations.get("folder_name", isFarsi), fontSize = 11.sp) },
+                                    modifier = Modifier.weight(1f).height(46.dp),
+                                    textStyle = MaterialTheme.typography.bodyMedium.copy(fontSize = 12.sp),
+                                    singleLine = true,
+                                    colors = OutlinedTextFieldDefaults.colors(
+                                        focusedContainerColor = MaterialTheme.colorScheme.surface,
+                                        unfocusedContainerColor = MaterialTheme.colorScheme.surface
+                                    )
+                                )
+                                Button(
+                                    onClick = {
+                                        if (inlineNewFolderName.isNotBlank()) {
+                                            viewModel.createFolder(inlineNewFolderName.trim(), dialogCurrentFolderId)
+                                            inlineNewFolderName = ""
+                                            showInlineCreateField = false
+                                        }
+                                    },
+                                    modifier = Modifier.height(36.dp),
+                                    contentPadding = PaddingValues(horizontal = 12.dp)
+                                ) {
+                                    Text(Translations.get("create", isFarsi), fontSize = 11.sp)
+                                }
+                            }
+                        }
+                    }
+
+                    // Main Explorer List Section
+                    Card(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(250.dp),
+                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                        border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+                    ) {
+                        if (currentSubfolders.isEmpty()) {
+                            // Empty directory state
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .padding(16.dp),
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.Center
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.FolderOpen,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.primary.copy(alpha = 0.4f),
+                                    modifier = Modifier.size(48.dp)
+                                )
+                                Spacer(modifier = Modifier.height(8.dp))
+                                Text(
+                                    text = Translations.get("no_subfolders", isFarsi),
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    fontWeight = FontWeight.Bold,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                                Text(
+                                    text = if (isFarsi) "با دکمه + بالا می‌توانید پوشه جدیدی همینجا بسازید" else "Use the + button to create a new folder here",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
+                                    textAlign = TextAlign.Center,
+                                    modifier = Modifier.padding(top = 4.dp)
+                                )
+                            }
+                        } else {
+                            LazyColumn(
+                                modifier = Modifier.fillMaxSize().padding(4.dp),
+                                verticalArrangement = Arrangement.spacedBy(2.dp)
+                            ) {
+                                items(currentSubfolders) { folder ->
+                                    val isItsOriginalFolder = (folder.id == note.folderId)
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .clip(RoundedCornerShape(6.dp))
+                                            .background(
+                                                if (isItsOriginalFolder) MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f)
+                                                else Color.Transparent
+                                            )
+                                            .clickable {
+                                                // Drills down inside this directory
+                                                dialogCurrentFolderId = folder.id
+                                            }
+                                            .padding(horizontal = 8.dp, vertical = 10.dp),
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Default.Folder,
+                                            contentDescription = null,
+                                            tint = if (isItsOriginalFolder) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.primary,
+                                            modifier = Modifier.size(24.dp)
+                                        )
+
+                                        Spacer(modifier = Modifier.width(10.dp))
+
+                                        Column(modifier = Modifier.weight(1f)) {
+                                            Text(
+                                                text = folder.name,
+                                                style = MaterialTheme.typography.bodyLarge,
+                                                fontWeight = FontWeight.Medium,
+                                                color = if (isItsOriginalFolder) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis
+                                            )
+                                            if (isItsOriginalFolder) {
+                                                Text(
+                                                    text = if (isFarsi) "(پوشه فعلی یادداشت)" else "(Current Note Folder)",
+                                                    style = MaterialTheme.typography.labelSmall,
+                                                    color = MaterialTheme.colorScheme.secondary,
+                                                    fontSize = 10.sp
+                                                )
+                                            }
+                                        }
+
+                                        Icon(
+                                            imageVector = Icons.Default.ChevronRight,
+                                            contentDescription = "Open",
+                                            tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
+                                            modifier = Modifier.size(20.dp)
+                                        )
+                                    }
+                                    HorizontalDivider(
+                                        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.05f),
+                                        modifier = Modifier.padding(horizontal = 8.dp)
+                                    )
+                                }
                             }
                         }
                     }
                 }
             },
-            confirmButton = {},
+            confirmButton = {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    val isNoteAlreadyInThisFolder = (dialogCurrentFolderId == note.folderId)
+
+                    // Move Here
+                    Button(
+                        modifier = Modifier.weight(1f),
+                        enabled = !isNoteAlreadyInThisFolder,
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = MaterialTheme.colorScheme.primary
+                        ),
+                        onClick = {
+                            viewModel.moveNote(note.id, dialogCurrentFolderId)
+                            showMoveNoteDialog = false
+                        }
+                    ) {
+                        Text(Translations.get("move_here", isFarsi), fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                    }
+
+                    // Copy Here
+                    FilledTonalButton(
+                        modifier = Modifier.weight(1f),
+                        onClick = {
+                            viewModel.duplicateNoteToFolder(note.id, dialogCurrentFolderId)
+                            showMoveNoteDialog = false
+                        }
+                    ) {
+                        Text(Translations.get("copy_here", isFarsi), fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                    }
+                }
+            },
             dismissButton = {
-                TextButton(onClick = { showMoveNoteDialog = false }) {
+                TextButton(
+                    onClick = { showMoveNoteDialog = false }
+                ) {
                     Text(Translations.get("cancel", isFarsi))
                 }
             }

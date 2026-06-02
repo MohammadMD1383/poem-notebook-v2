@@ -18,6 +18,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import java.io.File
 import org.json.JSONArray
@@ -117,6 +118,21 @@ class PoetryViewModel(application: Application) : AndroidViewModel(application) 
         repository.getSubFoldersFlow(null) // Dynamic flow triggers later
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
+    val allFoldersFlow: StateFlow<List<FolderEntity>> =
+        repository.getAllFoldersFlow()
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    val allTagsFlow: StateFlow<List<String>> =
+        repository.getAllNotesFlow()
+            .map { notes ->
+                notes.flatMap { note ->
+                    note.tags.split(",")
+                        .map { it.trim() }
+                        .filter { it.isNotEmpty() }
+                }.distinct().sorted()
+            }
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
     // We can fetch folders and notes dynamically according to current parentId
     var currentFolders by mutableStateOf<List<FolderEntity>>(emptyList())
         private set
@@ -170,9 +186,9 @@ class PoetryViewModel(application: Application) : AndroidViewModel(application) 
     }
 
     // --- Folder CRUD operations ---
-    fun createFolder(name: String) {
+    fun createFolder(name: String, parentId: Long? = currentFolderId) {
         viewModelScope.launch {
-            repository.insertFolder(name, currentFolderId)
+            repository.insertFolder(name, parentId)
         }
     }
 
@@ -226,6 +242,12 @@ class PoetryViewModel(application: Application) : AndroidViewModel(application) 
     fun duplicateNote(noteId: Long) {
         viewModelScope.launch {
             repository.duplicateNote(noteId)
+        }
+    }
+
+    fun duplicateNoteToFolder(noteId: Long, targetFolderId: Long?) {
+        viewModelScope.launch {
+            repository.duplicateNoteToFolder(noteId, targetFolderId)
         }
     }
 

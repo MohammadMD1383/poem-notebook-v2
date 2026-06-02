@@ -81,7 +81,12 @@ object Translations {
         "restore_failed" to "خطا در وارد کردن فایل پشتیبان.",
         "copied_to_clipboard" to "در حافظه موقت کپی شد!",
         "move_note_success" to "یادداشت با موفقیت منتقل شد.",
-        "empty_folder_placeholder" to "این پوشه خالی است. با دکمه بالا اولین شعر یا یادداشت خود را اضافه کنید."
+        "empty_folder_placeholder" to "این پوشه خالی است. با دکمه بالا اولین شعر یا یادداشت خود را اضافه کنید.",
+        "move_here" to "انتقال به اینجا",
+        "copy_here" to "کپی به اینجا",
+        "go_up" to "یک طبقه بالا",
+        "no_subfolders" to "پوشه فرعی وجود ندارد",
+        "file_browser_title" to "مرورگر فایل برای انتقال/کپی"
     )
 
     private val en = mapOf(
@@ -164,7 +169,12 @@ object Translations {
         "restore_failed" to "Failed to restore backup.",
         "copied_to_clipboard" to "Copied to clipboard!",
         "move_note_success" to "Note moved successfully.",
-        "empty_folder_placeholder" to "This folder is empty. Use the buttons above to create your first note or subfolder."
+        "empty_folder_placeholder" to "This folder is empty. Use the buttons above to create your first note or subfolder.",
+        "move_here" to "Move Here",
+        "copy_here" to "Copy Here",
+        "go_up" to "Go Up",
+        "no_subfolders" to "No subfolders",
+        "file_browser_title" to "Move or Copy Note"
     )
 
     fun get(key: String, isFarsi: Boolean): String {

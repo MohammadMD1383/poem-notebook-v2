@@ -1,13 +1,18 @@
 package com.example.ui.screens
 
 import android.content.Context
+import android.content.Intent
 import android.net.Uri
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.*
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -23,6 +28,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.zIndex
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
@@ -76,65 +82,254 @@ fun NoteEditorScreen(
         return
     }
 
+    var isEditable by remember { mutableStateOf(false) }
     var showBlockSelectorMenu by remember { mutableStateOf(false) }
     var focusedBlockIndex by remember { mutableStateOf<Int?>(null) }
     var showMarkdownExportDialog by remember { mutableStateOf(false) }
+    var showInlineShareMenu by remember { mutableStateOf(false) }
 
     // Tag editing support
     var tagsInput by remember(note.tags) { mutableStateOf(note.tags) }
+    var typedTagText by remember { mutableStateOf("") }
 
     Scaffold(
         modifier = modifier.testTag("editor_screen"),
         topBar = {
-            TopAppBar(
-                title = {
-                    BasicTextField(
-                        value = note.title,
-                        onValueChange = { viewModel.renameNoteActive(it) },
-                        textStyle = TextStyle(
-                            fontFamily = FontFamily.Default,
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 20.sp,
-                            color = MaterialTheme.colorScheme.primary,
-                            textAlign = if (isFarsi) TextAlign.Right else TextAlign.Left,
-                            letterSpacing = 0.sp
-                        ),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(end = 12.dp)
-                            .testTag("editor_note_title")
-                    )
-                },
-                navigationIcon = {
-                    IconButton(onClick = { viewModel.navigateToScreen("explorer") }) {
-                        Icon(
-                            imageVector = if (isFarsi) Icons.Default.ArrowForward else Icons.Default.ArrowBack,
-                            contentDescription = "Back"
-                        )
-                    }
-                },
-                actions = {
-                    // WYSIWYG vs Raw Markdown Preview toggle
-                    IconButton(
-                        onClick = { viewModel.isRawMarkdownPreview = !viewModel.isRawMarkdownPreview }
-                    ) {
-                        Icon(
-                            imageVector = if (viewModel.isRawMarkdownPreview) Icons.Default.Visibility else Icons.Default.Code,
-                            contentDescription = "Toggle Mode",
-                            tint = if (viewModel.isRawMarkdownPreview) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface
-                        )
-                    }
+            Box(modifier = Modifier.fillMaxWidth()) {
+                TopAppBar(
+                    title = {
+                        if (isEditable) {
+                            BasicTextField(
+                                value = note.title,
+                                onValueChange = { viewModel.renameNoteActive(it) },
+                                textStyle = TextStyle(
+                                    fontFamily = FontFamily.Default,
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 20.sp,
+                                    color = MaterialTheme.colorScheme.primary,
+                                    textAlign = if (isFarsi) TextAlign.Right else TextAlign.Left,
+                                    letterSpacing = 0.sp
+                                ),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(end = 12.dp)
+                                    .testTag("editor_note_title")
+                            )
+                        } else {
+                            Text(
+                                text = note.title,
+                                style = TextStyle(
+                                    fontFamily = FontFamily.Default,
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 20.sp,
+                                    color = MaterialTheme.colorScheme.primary,
+                                    textAlign = if (isFarsi) TextAlign.Right else TextAlign.Left,
+                                    letterSpacing = 0.sp
+                                ),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(end = 12.dp)
+                                    .testTag("editor_note_title")
+                            )
+                        }
+                    },
+                    navigationIcon = {
+                        IconButton(onClick = { viewModel.navigateToScreen("explorer") }) {
+                            Icon(
+                                imageVector = if (isFarsi) Icons.Default.ArrowForward else Icons.Default.ArrowBack,
+                                contentDescription = "Back"
+                            )
+                        }
+                    },
+                    actions = {
+                        // Edit/Read-only Toggle
+                        IconButton(
+                            onClick = {
+                                isEditable = !isEditable
+                                if (!isEditable) {
+                                    focusedBlockIndex = null
+                                    focusManager.clearFocus()
+                                }
+                            },
+                            modifier = Modifier.testTag("edit_toggle_btn")
+                        ) {
+                            Icon(
+                                imageVector = if (isEditable) Icons.Default.Check else Icons.Default.Edit,
+                                contentDescription = if (isEditable) "Done" else "Edit Note",
+                                tint = if (isEditable) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface
+                            )
+                        }
 
-                    // Share / Export menu
-                    IconButton(onClick = { showMarkdownExportDialog = true }) {
-                        Icon(imageVector = Icons.Default.Share, contentDescription = "Export")
-                    }
-                },
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.background,
-                    titleContentColor = MaterialTheme.colorScheme.primary
+                        // WYSIWYG vs Raw Markdown Preview toggle
+                        IconButton(
+                            onClick = { viewModel.isRawMarkdownPreview = !viewModel.isRawMarkdownPreview }
+                        ) {
+                            Icon(
+                                imageVector = if (viewModel.isRawMarkdownPreview) Icons.Default.Visibility else Icons.Default.Code,
+                                contentDescription = "Toggle Mode",
+                                tint = if (viewModel.isRawMarkdownPreview) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface
+                            )
+                        }
+
+                        // Share / Export menu
+                        IconButton(onClick = { showInlineShareMenu = true }) {
+                            Icon(imageVector = Icons.Default.Share, contentDescription = "Export")
+                        }
+                    },
+                    colors = TopAppBarDefaults.topAppBarColors(
+                        containerColor = MaterialTheme.colorScheme.background,
+                        titleContentColor = MaterialTheme.colorScheme.primary
+                    )
                 )
-            )
+
+                // Inline share menu over TopAppBar
+                AnimatedVisibility(
+                    visible = showInlineShareMenu,
+                    enter = slideInHorizontally(initialOffsetX = { if (isFarsi) it else -it }) + fadeIn(),
+                    exit = slideOutHorizontally(targetOffsetX = { if (isFarsi) it else -it }) + fadeOut(),
+                    modifier = Modifier
+                        .matchParentSize()
+                        .zIndex(3f)
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .background(MaterialTheme.colorScheme.primary)
+                            .padding(horizontal = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        // Dismiss icon
+                        IconButton(
+                            onClick = { showInlineShareMenu = false },
+                            modifier = Modifier.testTag("close_inline_share_btn")
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Close,
+                                contentDescription = "Close share menu",
+                                tint = MaterialTheme.colorScheme.onPrimary,
+                                modifier = Modifier.size(24.dp)
+                            )
+                        }
+
+                        // Horizontally scrollable row of pills
+                        Row(
+                            modifier = Modifier
+                                .weight(1f)
+                                .horizontalScroll(rememberScrollState())
+                                .padding(horizontal = 4.dp),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            // Pill 1: Copy Markdown
+                            Box(
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(20.dp))
+                                    .background(MaterialTheme.colorScheme.secondaryContainer)
+                                    .clickable {
+                                        val clip = context.getSystemService(Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
+                                        clip.setPrimaryClip(android.content.ClipData.newPlainText("Markdown Note", viewModel.getAsMarkdownString()))
+                                        Toast.makeText(context, Translations.get("copied_to_clipboard", isFarsi), Toast.LENGTH_SHORT).show()
+                                        showInlineShareMenu = false
+                                    }
+                                    .padding(horizontal = 16.dp, vertical = 8.dp)
+                                    .testTag("share_pill_copy_md"),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text(
+                                    text = if (isFarsi) "کپی مارک‌داون" else "Copy MD",
+                                    style = MaterialTheme.typography.labelLarge.copy(
+                                        fontWeight = FontWeight.Bold,
+                                        color = MaterialTheme.colorScheme.onSecondaryContainer
+                                    )
+                                )
+                            }
+
+                            // Pill 2: Copy Plain Text
+                            Box(
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(20.dp))
+                                    .background(MaterialTheme.colorScheme.secondaryContainer)
+                                    .clickable {
+                                        val listText = viewModel.editorBlocks.joinToString("\n\n") { it.content }
+                                        val clip = context.getSystemService(Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
+                                        clip.setPrimaryClip(android.content.ClipData.newPlainText("Plain Text Note", listText))
+                                        Toast.makeText(context, Translations.get("copied_to_clipboard", isFarsi), Toast.LENGTH_SHORT).show()
+                                        showInlineShareMenu = false
+                                    }
+                                    .padding(horizontal = 16.dp, vertical = 8.dp)
+                                    .testTag("share_pill_copy_text"),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text(
+                                    text = if (isFarsi) "کپی متن" else "Copy Text",
+                                    style = MaterialTheme.typography.labelLarge.copy(
+                                        fontWeight = FontWeight.Bold,
+                                        color = MaterialTheme.colorScheme.onSecondaryContainer
+                                    )
+                                )
+                            }
+
+                            // Pill 3: Share Markdown
+                            Box(
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(20.dp))
+                                    .background(MaterialTheme.colorScheme.secondaryContainer)
+                                    .clickable {
+                                        val textToShare = viewModel.getAsMarkdownString()
+                                        val sendIntent = Intent().apply {
+                                            action = Intent.ACTION_SEND
+                                            putExtra(Intent.EXTRA_TEXT, textToShare)
+                                            type = "text/plain"
+                                        }
+                                        val shareIntent = Intent.createChooser(sendIntent, "Share Markdown Note")
+                                        context.startActivity(shareIntent)
+                                        showInlineShareMenu = false
+                                    }
+                                    .padding(horizontal = 16.dp, vertical = 8.dp)
+                                    .testTag("share_pill_share_md"),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text(
+                                    text = if (isFarsi) "اشتراک مارک‌داون" else "Share MD",
+                                    style = MaterialTheme.typography.labelLarge.copy(
+                                        fontWeight = FontWeight.Bold,
+                                        color = MaterialTheme.colorScheme.onSecondaryContainer
+                                    )
+                                )
+                            }
+
+                            // Pill 4: Share Plain Text
+                            Box(
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(20.dp))
+                                    .background(MaterialTheme.colorScheme.secondaryContainer)
+                                    .clickable {
+                                        val textToShare = viewModel.editorBlocks.joinToString("\n\n") { it.content }
+                                        val sendIntent = Intent().apply {
+                                            action = Intent.ACTION_SEND
+                                            putExtra(Intent.EXTRA_TEXT, textToShare)
+                                            type = "text/plain"
+                                        }
+                                        val shareIntent = Intent.createChooser(sendIntent, "Share Plain Text")
+                                        context.startActivity(shareIntent)
+                                        showInlineShareMenu = false
+                                    }
+                                    .padding(horizontal = 16.dp, vertical = 8.dp)
+                                    .testTag("share_pill_share_text"),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text(
+                                    text = if (isFarsi) "اشتراک متنی" else "Share Text",
+                                    style = MaterialTheme.typography.labelLarge.copy(
+                                        fontWeight = FontWeight.Bold,
+                                        color = MaterialTheme.colorScheme.onSecondaryContainer
+                                    )
+                                )
+                            }
+                        }
+                    }
+                }
+            }
         }
     ) { innerPadding ->
         Column(
@@ -151,49 +346,303 @@ fun NoteEditorScreen(
                     focusManager.clearFocus()
                 }
         ) {
-            // Comma-separated notes tag row
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 4.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Icon(
-                    imageVector = Icons.Default.LocalOffer,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.secondary.copy(alpha = 0.6f),
-                    modifier = Modifier.size(18.dp)
-                )
-                Spacer(modifier = Modifier.width(8.dp))
-                BasicTextField(
-                    value = tagsInput,
-                    onValueChange = {
-                        tagsInput = it
-                        viewModel.updateNoteTags(it)
-                    },
-                    textStyle = MaterialTheme.typography.bodyMedium.copy(
-                        color = MaterialTheme.colorScheme.onBackground,
-                        textAlign = if (isFarsi) TextAlign.Right else TextAlign.Left,
-                        letterSpacing = 0.sp
+            // Redesigned modern, visual tags layout inspired by reference
+            if (isEditable) {
+                Card(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 8.dp),
+                    colors = CardDefaults.cardColors(
+                        containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.15f)
                     ),
-                    decorationBox = { innerTextField ->
-                        Box(modifier = Modifier.fillMaxWidth()) {
-                            if (tagsInput.isEmpty()) {
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f)),
+                    shape = RoundedCornerShape(12.dp)
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(12.dp)
+                    ) {
+                        // Header info
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.LocalOffer,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier.size(16.dp)
+                                )
                                 Text(
-                                    text = Translations.get("add_tag", isFarsi),
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.4f),
-                                    textAlign = if (isFarsi) TextAlign.Right else TextAlign.Left,
-                                    modifier = Modifier.fillMaxWidth()
+                                    text = Translations.get("tags", isFarsi),
+                                    style = MaterialTheme.typography.titleSmall,
+                                    fontWeight = FontWeight.Bold,
+                                    color = MaterialTheme.colorScheme.onSurface
                                 )
                             }
-                            innerTextField()
+                            Text(
+                                text = if (isFarsi) "با کاما یا افزودن جدا کنید" else "Separate with commas or click Add",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.primary.copy(alpha = 0.8f)
+                            )
                         }
-                    },
-                    modifier = Modifier
-                        .weight(1f)
-                        .testTag("note_tags_input")
-                )
+
+                        Spacer(modifier = Modifier.height(10.dp))
+
+                        val tagsList = remember(tagsInput) {
+                            tagsInput.split(",").map { it.trim() }.filter { it.isNotEmpty() }
+                        }
+
+                        // FlowRow displaying the existing tags as removable chips
+                        if (tagsList.isNotEmpty()) {
+                            FlowRow(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(bottom = 10.dp),
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                verticalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                tagsList.forEach { tag ->
+                                    Card(
+                                        colors = CardDefaults.cardColors(
+                                            containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.5f)
+                                        ),
+                                        shape = RoundedCornerShape(8.dp),
+                                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.15f)),
+                                        modifier = Modifier.testTag("tag_chip_${tag}")
+                                    ) {
+                                        Row(
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            modifier = Modifier.padding(start = 10.dp, end = 2.dp, top = 2.dp, bottom = 2.dp),
+                                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                        ) {
+                                            Text(
+                                                text = "#$tag",
+                                                style = MaterialTheme.typography.bodySmall.copy(
+                                                    fontWeight = FontWeight.Bold,
+                                                    color = MaterialTheme.colorScheme.onPrimaryContainer
+                                                )
+                                            )
+                                            IconButton(
+                                                onClick = {
+                                                    val newList = tagsList.toMutableList()
+                                                    newList.remove(tag)
+                                                    val updated = newList.joinToString(",")
+                                                    tagsInput = updated
+                                                    viewModel.updateNoteTags(updated)
+                                                },
+                                                modifier = Modifier.size(24.dp)
+                                            ) {
+                                                Icon(
+                                                    imageVector = Icons.Default.Close,
+                                                    contentDescription = "Remove tag",
+                                                    tint = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.7f),
+                                                    modifier = Modifier.size(12.dp)
+                                                )
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        } else {
+                            Text(
+                                text = Translations.get("add_tag", isFarsi),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f),
+                                fontStyle = FontStyle.Italic,
+                                modifier = Modifier.padding(bottom = 10.dp, start = 4.dp)
+                            )
+                        }
+
+                        // Compact inline field & beautiful add button
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            OutlinedTextField(
+                                value = typedTagText,
+                                onValueChange = { newVal ->
+                                    if (newVal.endsWith(",") || newVal.endsWith("،")) {
+                                        val cleanTag = newVal.dropLast(1).trim()
+                                        if (cleanTag.isNotEmpty() && !tagsList.contains(cleanTag)) {
+                                            val newList = tagsList.toMutableList()
+                                            newList.add(cleanTag)
+                                            val updated = newList.joinToString(",")
+                                            tagsInput = updated
+                                            viewModel.updateNoteTags(updated)
+                                        }
+                                        typedTagText = ""
+                                    } else {
+                                        typedTagText = newVal
+                                    }
+                                },
+                                placeholder = {
+                                    Text(
+                                        text = if (isFarsi) "برچسب جدید..." else "New tag...",
+                                        fontSize = 12.sp,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f)
+                                    )
+                                },
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .height(48.dp)
+                                    .testTag("note_tags_outlined_input"),
+                                shape = RoundedCornerShape(8.dp),
+                                textStyle = MaterialTheme.typography.bodyMedium.copy(fontSize = 13.sp),
+                                singleLine = true,
+                                colors = OutlinedTextFieldDefaults.colors(
+                                    focusedContainerColor = MaterialTheme.colorScheme.surface,
+                                    unfocusedContainerColor = MaterialTheme.colorScheme.surface,
+                                    focusedBorderColor = MaterialTheme.colorScheme.primary,
+                                    unfocusedBorderColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f)
+                                )
+                            )
+
+                            Button(
+                                onClick = {
+                                    val cleanTag = typedTagText.trim()
+                                    if (cleanTag.isNotEmpty() && !tagsList.contains(cleanTag)) {
+                                        val newList = tagsList.toMutableList()
+                                        newList.add(cleanTag)
+                                        val updated = newList.joinToString(",")
+                                        tagsInput = updated
+                                        viewModel.updateNoteTags(updated)
+                                        typedTagText = ""
+                                    }
+                                },
+                                enabled = typedTagText.isNotBlank(),
+                                modifier = Modifier.height(40.dp),
+                                shape = RoundedCornerShape(8.dp),
+                                contentPadding = PaddingValues(horizontal = 14.dp)
+                            ) {
+                                Text(
+                                    text = if (isFarsi) "افزودن" else "Add",
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.Bold
+                                )
+                            }
+                        }
+
+                        // Auto-complete inline suggestions scrollbar
+                        val allUniqueTags by viewModel.allTagsFlow.collectAsState()
+                        val suggestedTags = remember(allUniqueTags, tagsList, typedTagText) {
+                            allUniqueTags.filter { tag ->
+                                tag !in tagsList && (typedTagText.isEmpty() || tag.contains(typedTagText, ignoreCase = true))
+                            }
+                        }
+
+                        if (suggestedTags.isNotEmpty()) {
+                            Spacer(modifier = Modifier.height(10.dp))
+                            Text(
+                                text = if (isFarsi) "پیشنهادها:" else "Suggestions:",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
+                                modifier = Modifier.padding(start = 4.dp, bottom = 4.dp)
+                            )
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .horizontalScroll(rememberScrollState()),
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                suggestedTags.forEach { tag ->
+                                    Card(
+                                        colors = CardDefaults.cardColors(
+                                            containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.25f)
+                                        ),
+                                        shape = RoundedCornerShape(8.dp),
+                                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.1f)),
+                                        modifier = Modifier
+                                            .clickable {
+                                                val newList = tagsList.toMutableList()
+                                                newList.add(tag)
+                                                val updated = newList.joinToString(",")
+                                                tagsInput = updated
+                                                viewModel.updateNoteTags(updated)
+                                                typedTagText = ""
+                                            }
+                                            .testTag("tag_suggestion_${tag}")
+                                    ) {
+                                        Row(
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                        ) {
+                                            Icon(
+                                                imageVector = Icons.Default.Add,
+                                                contentDescription = "Add suggestion",
+                                                tint = MaterialTheme.colorScheme.primary,
+                                                modifier = Modifier.size(12.dp)
+                                            )
+                                            Text(
+                                                text = tag,
+                                                style = MaterialTheme.typography.bodySmall.copy(
+                                                    fontWeight = FontWeight.Medium,
+                                                    color = MaterialTheme.colorScheme.primary
+                                                )
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            } else {
+                // Read-only elegant tag chips row
+                val tagsList = remember(tagsInput) {
+                    tagsInput.split(",").map { it.trim() }.filter { it.isNotEmpty() }
+                }
+                if (tagsList.isNotEmpty()) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp, vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.LocalOffer,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.primary.copy(alpha = 0.8f),
+                            modifier = Modifier.size(16.dp)
+                        )
+                        Spacer(modifier = Modifier.width(10.dp))
+                        Row(
+                            modifier = Modifier
+                                .weight(1f)
+                                .horizontalScroll(rememberScrollState()),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            tagsList.forEach { tag ->
+                                Card(
+                                    colors = CardDefaults.cardColors(
+                                        containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.35f)
+                                    ),
+                                    shape = RoundedCornerShape(8.dp),
+                                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.1f))
+                                ) {
+                                    Text(
+                                        text = "#$tag",
+                                        style = MaterialTheme.typography.bodyMedium.copy(
+                                            fontWeight = FontWeight.Bold,
+                                            color = MaterialTheme.colorScheme.primary
+                                        ),
+                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
             }
 
             HorizontalDivider(color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.08f))
@@ -274,6 +723,7 @@ fun NoteEditorScreen(
                                 block = block,
                                 isFarsi = isFarsi,
                                 isFocused = isFocused,
+                                isEditable = isEditable,
                                 onContentChange = { updatedContent ->
                                     viewModel.updateBlock(index, block.copy(content = updatedContent))
                                 },
@@ -287,35 +737,37 @@ fun NoteEditorScreen(
                         }
 
                         // Bottom Spacer / Quick Tap Block Addition area
-                        item {
-                            Spacer(modifier = Modifier.height(32.dp))
-                            Card(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .clickable { showBlockSelectorMenu = true }
-                                    .testTag("add_block_btn"),
-                                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.3f))
-                            ) {
-                                Row(
-                                    modifier = Modifier.padding(16.dp),
-                                    horizontalArrangement = Arrangement.Center,
-                                    verticalAlignment = Alignment.CenterVertically
+                        if (isEditable) {
+                            item {
+                                Spacer(modifier = Modifier.height(32.dp))
+                                Card(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clickable { showBlockSelectorMenu = true }
+                                        .testTag("add_block_btn"),
+                                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.3f))
                                 ) {
-                                    Icon(imageVector = Icons.Default.Add, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
-                                    Spacer(modifier = Modifier.width(8.dp))
-                                    Text(
-                                        text = Translations.get("add_block", isFarsi),
-                                        style = MaterialTheme.typography.bodyMedium,
-                                        color = MaterialTheme.colorScheme.primary,
-                                        fontWeight = FontWeight.Bold
-                                    )
+                                    Row(
+                                        modifier = Modifier.padding(16.dp),
+                                        horizontalArrangement = Arrangement.Center,
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Icon(imageVector = Icons.Default.Add, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                                        Spacer(modifier = Modifier.width(8.dp))
+                                        Text(
+                                            text = Translations.get("add_block", isFarsi),
+                                            style = MaterialTheme.typography.bodyMedium,
+                                            color = MaterialTheme.colorScheme.primary,
+                                            fontWeight = FontWeight.Bold
+                                        )
+                                    }
                                 }
                             }
                         }
                     }
 
                     // Sticky bottom block controls toolbar
-                    if (focusedBlockIndex != null) {
+                    if (isEditable && focusedBlockIndex != null) {
                         val activeBlock = viewModel.editorBlocks.getOrNull(focusedBlockIndex!!)
                         if (activeBlock != null) {
                             val activeBlockIndex = focusedBlockIndex!!
@@ -554,6 +1006,7 @@ fun BlockCard(
     block: BlockEntity,
     isFarsi: Boolean,
     isFocused: Boolean,
+    isEditable: Boolean,
     onContentChange: (String) -> Unit,
     onMetaChange: (String) -> Unit,
     onFocus: () -> Unit
@@ -573,10 +1026,10 @@ fun BlockCard(
     Card(
         modifier = Modifier
             .fillMaxWidth()
-            .clickable { onFocus() }
+            .clickable(enabled = isEditable) { onFocus() }
             .border(
-                width = if (isFocused) 1.5.dp else 0.dp,
-                color = if (isFocused) MaterialTheme.colorScheme.primary.copy(alpha = 0.6f) else Color.Transparent,
+                width = if (isFocused && isEditable) 1.5.dp else 0.dp,
+                color = if (isFocused && isEditable) MaterialTheme.colorScheme.primary.copy(alpha = 0.6f) else Color.Transparent,
                 shape = RoundedCornerShape(8.dp)
             ),
         colors = CardDefaults.cardColors(containerColor = Color.Transparent)
@@ -594,7 +1047,8 @@ fun BlockCard(
                     BasicTextField(
                         value = block.content,
                         onValueChange = onContentChange,
-                        modifier = Modifier.fillMaxWidth().testTag("block_input_h1").onFocusChanged { if (it.isFocused) onFocus() },
+                        readOnly = !isEditable,
+                        modifier = Modifier.fillMaxWidth().testTag("block_input_h1").onFocusChanged { if (isEditable && it.isFocused) onFocus() },
                         textStyle = MaterialTheme.typography.headlineLarge.copy(
                             fontWeight = FontWeight.Bold,
                             color = MaterialTheme.colorScheme.onBackground,
@@ -607,7 +1061,8 @@ fun BlockCard(
                     BasicTextField(
                         value = block.content,
                         onValueChange = onContentChange,
-                        modifier = Modifier.fillMaxWidth().onFocusChanged { if (it.isFocused) onFocus() },
+                        readOnly = !isEditable,
+                        modifier = Modifier.fillMaxWidth().onFocusChanged { if (isEditable && it.isFocused) onFocus() },
                         textStyle = MaterialTheme.typography.headlineMedium.copy(
                             fontWeight = FontWeight.Bold,
                             color = MaterialTheme.colorScheme.onBackground,
@@ -620,7 +1075,8 @@ fun BlockCard(
                     BasicTextField(
                         value = block.content,
                         onValueChange = onContentChange,
-                        modifier = Modifier.fillMaxWidth().onFocusChanged { if (it.isFocused) onFocus() },
+                        readOnly = !isEditable,
+                        modifier = Modifier.fillMaxWidth().onFocusChanged { if (isEditable && it.isFocused) onFocus() },
                         textStyle = MaterialTheme.typography.titleLarge.copy(
                             fontWeight = FontWeight.Bold,
                             color = MaterialTheme.colorScheme.onBackground,
@@ -634,7 +1090,8 @@ fun BlockCard(
                     BasicTextField(
                         value = block.content,
                         onValueChange = onContentChange,
-                        modifier = Modifier.fillMaxWidth().onFocusChanged { if (it.isFocused) onFocus() },
+                        readOnly = !isEditable,
+                        modifier = Modifier.fillMaxWidth().onFocusChanged { if (isEditable && it.isFocused) onFocus() },
                         textStyle = MaterialTheme.typography.bodyLarge.copy(
                             color = MaterialTheme.colorScheme.onBackground,
                             textAlign = defaultAlignment,
@@ -648,7 +1105,8 @@ fun BlockCard(
                     BasicTextField(
                         value = block.content,
                         onValueChange = onContentChange,
-                        modifier = Modifier.fillMaxWidth().onFocusChanged { if (it.isFocused) onFocus() },
+                        readOnly = !isEditable,
+                        modifier = Modifier.fillMaxWidth().onFocusChanged { if (isEditable && it.isFocused) onFocus() },
                         textStyle = MaterialTheme.typography.bodyLarge.copy(
                             color = MaterialTheme.colorScheme.onBackground,
                             textAlign = defaultAlignment,
@@ -692,9 +1150,10 @@ fun BlockCard(
                         BasicTextField(
                             value = block.content,
                             onValueChange = onContentChange,
+                            readOnly = !isEditable,
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .onFocusChanged { if (it.isFocused) onFocus() },
+                                .onFocusChanged { if (isEditable && it.isFocused) onFocus() },
                             textStyle = MaterialTheme.typography.bodyLarge.copy(
                                 fontStyle = FontStyle.Italic,
                                 color = MaterialTheme.colorScheme.onBackground,
@@ -721,9 +1180,10 @@ fun BlockCard(
                             ) {
                                 Button(
                                     onClick = { showLangMenu = true },
+                                    enabled = isEditable,
                                     colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.surface)
                                 ) {
-                                    Text(codeLanguage, color = MaterialTheme.colorScheme.primary, fontFamily = FontFamily.Monospace, fontSize = 12.sp)
+                                    Text(codeLanguage, color = if (isEditable) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant, fontFamily = FontFamily.Monospace, fontSize = 12.sp)
                                 }
 
                                 if (showLangMenu) {
@@ -745,7 +1205,8 @@ fun BlockCard(
                             BasicTextField(
                                 value = block.content,
                                 onValueChange = onContentChange,
-                                modifier = Modifier.fillMaxWidth().onFocusChanged { if (it.isFocused) onFocus() },
+                                readOnly = !isEditable,
+                                modifier = Modifier.fillMaxWidth().onFocusChanged { if (isEditable && it.isFocused) onFocus() },
                                 textStyle = TextStyle(
                                     fontFamily = FontFamily.Monospace,
                                     fontSize = 14.sp,
@@ -773,6 +1234,7 @@ fun BlockCard(
                     TableBlockEditor(
                         tblData = tblData,
                         isFarsi = isFarsi,
+                        isEditable = isEditable,
                         onTableDataChange = { updated ->
                             onContentChange(updated.toString())
                         },
@@ -816,61 +1278,67 @@ fun BlockCard(
                                     .fillMaxWidth()
                                     .height(200.dp)
                                     .clip(RoundedCornerShape(8.dp))
-                                    .clickable { onFocus() }
+                                    .clickable(enabled = isEditable) { onFocus() }
                             )
                         } else {
-                            // Empty state placeholder
-                            Box(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .height(130.dp)
-                                    .background(MaterialTheme.colorScheme.surfaceVariant, RoundedCornerShape(8.dp))
-                                    .clickable { 
-                                        onFocus()
-                                        launcher.launch("image/*") 
-                                    },
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                    Icon(Icons.Default.CloudUpload, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
-                                    Spacer(modifier = Modifier.height(8.dp))
-                                    Text(Translations.get("select_image", isFarsi), fontSize = 13.sp, color = MaterialTheme.colorScheme.primary)
+                            if (isEditable) {
+                                // Empty state placeholder
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .height(130.dp)
+                                        .background(MaterialTheme.colorScheme.surfaceVariant, RoundedCornerShape(8.dp))
+                                        .clickable { 
+                                            onFocus()
+                                            launcher.launch("image/*") 
+                                        },
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                        Icon(Icons.Default.CloudUpload, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                                        Spacer(modifier = Modifier.height(8.dp))
+                                        Text(Translations.get("select_image", isFarsi), fontSize = 13.sp, color = MaterialTheme.colorScheme.primary)
+                                    }
                                 }
                             }
                         }
 
-                        Spacer(modifier = Modifier.height(8.dp))
-                        BasicTextField(
-                            value = block.meta ?: "",
-                            onValueChange = onMetaChange,
-                            modifier = Modifier.fillMaxWidth().onFocusChanged { if (it.isFocused) onFocus() },
-                            textStyle = MaterialTheme.typography.bodySmall.copy(
-                                color = MaterialTheme.colorScheme.onBackground,
-                                textAlign = defaultAlignment,
-                                letterSpacing = 0.sp
-                            ),
-                            decorationBox = { innerTextField ->
-                                Box(modifier = Modifier.fillMaxWidth()) {
-                                    if ((block.meta ?: "").isEmpty()) {
-                                        Text(
-                                            text = Translations.get("image_caption", isFarsi),
-                                            style = MaterialTheme.typography.bodySmall,
-                                            color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.4f),
-                                            textAlign = defaultAlignment,
-                                            modifier = Modifier.fillMaxWidth()
-                                        )
+                        if (isEditable || (block.meta ?: "").isNotEmpty()) {
+                            Spacer(modifier = Modifier.height(8.dp))
+                            BasicTextField(
+                                value = block.meta ?: "",
+                                onValueChange = onMetaChange,
+                                readOnly = !isEditable,
+                                modifier = Modifier.fillMaxWidth().onFocusChanged { if (isEditable && it.isFocused) onFocus() },
+                                textStyle = MaterialTheme.typography.bodySmall.copy(
+                                    color = MaterialTheme.colorScheme.onBackground,
+                                    textAlign = defaultAlignment,
+                                    letterSpacing = 0.sp
+                                ),
+                                decorationBox = { innerTextField ->
+                                    Box(modifier = Modifier.fillMaxWidth()) {
+                                        if ((block.meta ?: "").isEmpty() && isEditable) {
+                                            Text(
+                                                text = Translations.get("image_caption", isFarsi),
+                                                style = MaterialTheme.typography.bodySmall,
+                                                color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.4f),
+                                                textAlign = defaultAlignment,
+                                                modifier = Modifier.fillMaxWidth()
+                                            )
+                                        }
+                                        innerTextField()
                                     }
-                                    innerTextField()
                                 }
-                            }
-                        )
+                            )
+                        }
                     }
                 }
                 else -> { // DEFAULT PARAGRAPH
                     BasicTextField(
                         value = block.content,
                         onValueChange = onContentChange,
-                        modifier = Modifier.fillMaxWidth().testTag("block_input_paragraph").onFocusChanged { if (it.isFocused) onFocus() },
+                        readOnly = !isEditable,
+                        modifier = Modifier.fillMaxWidth().testTag("block_input_paragraph").onFocusChanged { if (isEditable && it.isFocused) onFocus() },
                         textStyle = MaterialTheme.typography.bodyLarge.copy(
                             color = MaterialTheme.colorScheme.onBackground,
                             textAlign = defaultAlignment,
@@ -878,7 +1346,7 @@ fun BlockCard(
                         ),
                         decorationBox = { innerTextField ->
                             Box(modifier = Modifier.fillMaxWidth()) {
-                                if (block.content.isEmpty()) {
+                                if (block.content.isEmpty() && isEditable) {
                                     Text(
                                         text = "متن بند یا شعر...",
                                         style = MaterialTheme.typography.bodyLarge,
@@ -903,6 +1371,7 @@ fun BlockCard(
 fun TableBlockEditor(
     tblData: JSONObject,
     isFarsi: Boolean,
+    isEditable: Boolean,
     onTableDataChange: (JSONObject) -> Unit,
     onFocus: () -> Unit = {}
 ) {
@@ -935,7 +1404,7 @@ fun TableBlockEditor(
             .border(1.dp, MaterialTheme.colorScheme.onSurface.copy(alpha = 0.1f), RoundedCornerShape(8.dp))
             .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.1f))
             .padding(8.dp)
-            .clickable { onFocus() }
+            .clickable(enabled = isEditable) { onFocus() }
     ) {
         // Render Row/Cell Grid
         for (r in 0 until rowCount) {
@@ -964,71 +1433,74 @@ fun TableBlockEditor(
                                 newTbl.put("cells", cellsArray)
                                 onTableDataChange(newTbl)
                             },
+                            readOnly = !isEditable,
                             textStyle = TextStyle(fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurface),
-                            modifier = Modifier.fillMaxWidth().onFocusChanged { if (it.isFocused) onFocus() }
+                            modifier = Modifier.fillMaxWidth().onFocusChanged { if (isEditable && it.isFocused) onFocus() }
                         )
                     }
                 }
             }
         }
 
-        Spacer(modifier = Modifier.height(8.dp))
+        if (isEditable) {
+            Spacer(modifier = Modifier.height(8.dp))
 
-        // Table controllers
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(4.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            TextButton(
-                onClick = {
-                    // Add Row
-                    val newRow = mutableListOf<String>()
-                    repeat(colCount) { newRow.add("") }
-                    rows.add(newRow)
-                    saveTableChanges(rows, onTableDataChange)
-                },
-                contentPadding = PaddingValues(horizontal = 4.dp, vertical = 2.dp)
+            // Table controllers
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                Text(Translations.get("table_add_row", isFarsi), fontSize = 11.sp)
-            }
-            TextButton(
-                onClick = {
-                    // Add Col
-                    for (row in rows) {
-                        row.add("")
-                    }
-                    saveTableChanges(rows, onTableDataChange)
-                },
-                contentPadding = PaddingValues(horizontal = 4.dp, vertical = 2.dp)
-            ) {
-                Text(Translations.get("table_add_col", isFarsi), fontSize = 11.sp)
-            }
-            TextButton(
-                onClick = {
-                    // Delete last Row
-                    if (rows.size > 1) {
-                        rows.removeLast()
+                TextButton(
+                    onClick = {
+                        // Add Row
+                        val newRow = mutableListOf<String>()
+                        repeat(colCount) { newRow.add("") }
+                        rows.add(newRow)
                         saveTableChanges(rows, onTableDataChange)
-                    }
-                },
-                contentPadding = PaddingValues(horizontal = 4.dp, vertical = 2.dp)
-            ) {
-                Text(Translations.get("table_del_row", isFarsi), fontSize = 11.sp, color = MaterialTheme.colorScheme.error)
-            }
-            TextButton(
-                onClick = {
-                    // Delete last Col
-                    if (colCount > 1) {
+                    },
+                    contentPadding = PaddingValues(horizontal = 4.dp, vertical = 2.dp)
+                ) {
+                    Text(Translations.get("table_add_row", isFarsi), fontSize = 11.sp)
+                }
+                TextButton(
+                    onClick = {
+                        // Add Col
                         for (row in rows) {
-                            row.removeLast()
+                            row.add("")
                         }
                         saveTableChanges(rows, onTableDataChange)
-                    }
-                },
-                contentPadding = PaddingValues(horizontal = 4.dp, vertical = 2.dp)
-            ) {
-                Text(Translations.get("table_del_col", isFarsi), fontSize = 11.sp, color = MaterialTheme.colorScheme.error)
+                    },
+                    contentPadding = PaddingValues(horizontal = 4.dp, vertical = 2.dp)
+                ) {
+                    Text(Translations.get("table_add_col", isFarsi), fontSize = 11.sp)
+                }
+                TextButton(
+                    onClick = {
+                        // Delete last Row
+                        if (rows.size > 1) {
+                            rows.removeLast()
+                            saveTableChanges(rows, onTableDataChange)
+                        }
+                    },
+                    contentPadding = PaddingValues(horizontal = 4.dp, vertical = 2.dp)
+                ) {
+                    Text(Translations.get("table_del_row", isFarsi), fontSize = 11.sp, color = MaterialTheme.colorScheme.error)
+                }
+                TextButton(
+                    onClick = {
+                        // Delete last Col
+                        if (colCount > 1) {
+                            for (row in rows) {
+                                row.removeLast()
+                            }
+                            saveTableChanges(rows, onTableDataChange)
+                        }
+                    },
+                    contentPadding = PaddingValues(horizontal = 4.dp, vertical = 2.dp)
+                ) {
+                    Text(Translations.get("table_del_col", isFarsi), fontSize = 11.sp, color = MaterialTheme.colorScheme.error)
+                }
             }
         }
     }

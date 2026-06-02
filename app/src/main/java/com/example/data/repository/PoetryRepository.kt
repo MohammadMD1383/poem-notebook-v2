@@ -15,6 +15,10 @@ class PoetryRepository(private val db: AppDatabase) {
 
     // --- Folder Operations ---
 
+    fun getAllFoldersFlow(): Flow<List<FolderEntity>> {
+        return folderDao.getAllFoldersFlow()
+    }
+
     fun getSubFoldersFlow(parentId: Long?): Flow<List<FolderEntity>> {
         return folderDao.getSubFoldersFlow(parentId)
     }
@@ -138,6 +142,28 @@ class PoetryRepository(private val db: AppDatabase) {
             NoteEntity(
                 title = "${originalNote.title} (کپی)",
                 folderId = originalNote.folderId,
+                tags = originalNote.tags
+            )
+        )
+
+        // Clear default initial block before inserting copy
+        blockDao.deleteBlocksForNote(duplicatedNoteId)
+
+        val duplicatedBlocks = originalBlocks.map { block ->
+            block.copy(id = 0, noteId = duplicatedNoteId)
+        }
+        blockDao.insertBlocks(duplicatedBlocks)
+    }
+
+    suspend fun duplicateNoteToFolder(noteId: Long, targetFolderId: Long?) = withContext(Dispatchers.IO) {
+        val originalNote = noteDao.getNoteById(noteId) ?: return@withContext
+        val originalBlocks = blockDao.getBlocksForNote(noteId)
+
+        val suffix = if (originalNote.title.endsWith(" (کپی)") || originalNote.title.contains("(Copy)")) "" else " (کپی)"
+        val duplicatedNoteId = noteDao.insertNote(
+            NoteEntity(
+                title = "${originalNote.title}$suffix",
+                folderId = targetFolderId,
                 tags = originalNote.tags
             )
         )
