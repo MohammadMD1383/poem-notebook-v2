@@ -185,8 +185,8 @@ fun NoteEditorScreen(
                 // Inline share menu over TopAppBar
                 AnimatedVisibility(
                     visible = showInlineShareMenu,
-                    enter = slideInHorizontally(initialOffsetX = { if (isFarsi) it else -it }) + fadeIn(),
-                    exit = slideOutHorizontally(targetOffsetX = { if (isFarsi) it else -it }) + fadeOut(),
+                    enter = slideInHorizontally(initialOffsetX = { if (isFarsi) -it else it }) + fadeIn(),
+                    exit = slideOutHorizontally(targetOffsetX = { if (isFarsi) -it else it }) + fadeOut(),
                     modifier = Modifier
                         .matchParentSize()
                         .zIndex(3f)
@@ -194,7 +194,8 @@ fun NoteEditorScreen(
                     Row(
                         modifier = Modifier
                             .fillMaxSize()
-                            .background(MaterialTheme.colorScheme.primary)
+                            .background(MaterialTheme.colorScheme.background)
+                            .statusBarsPadding()
                             .padding(horizontal = 8.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
@@ -206,7 +207,7 @@ fun NoteEditorScreen(
                             Icon(
                                 imageVector = Icons.Default.Close,
                                 contentDescription = "Close share menu",
-                                tint = MaterialTheme.colorScheme.onPrimary,
+                                tint = MaterialTheme.colorScheme.onBackground,
                                 modifier = Modifier.size(24.dp)
                             )
                         }
@@ -223,8 +224,8 @@ fun NoteEditorScreen(
                             // Pill 1: Copy Markdown
                             Box(
                                 modifier = Modifier
-                                    .clip(RoundedCornerShape(20.dp))
-                                    .background(MaterialTheme.colorScheme.secondaryContainer)
+                                    .clip(RoundedCornerShape(24.dp))
+                                    .background(MaterialTheme.colorScheme.primaryContainer)
                                     .clickable {
                                         val clip = context.getSystemService(Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
                                         clip.setPrimaryClip(android.content.ClipData.newPlainText("Markdown Note", viewModel.getAsMarkdownString()))
@@ -236,10 +237,10 @@ fun NoteEditorScreen(
                                 contentAlignment = Alignment.Center
                             ) {
                                 Text(
-                                    text = if (isFarsi) "کپی مارک‌داون" else "Copy MD",
-                                    style = MaterialTheme.typography.labelLarge.copy(
+                                    text = if (isFarsi) "کپی Markdown" else "Copy MD",
+                                    style = MaterialTheme.typography.labelMedium.copy(
                                         fontWeight = FontWeight.Bold,
-                                        color = MaterialTheme.colorScheme.onSecondaryContainer
+                                        color = MaterialTheme.colorScheme.onPrimaryContainer
                                     )
                                 )
                             }
@@ -247,8 +248,8 @@ fun NoteEditorScreen(
                             // Pill 2: Copy Plain Text
                             Box(
                                 modifier = Modifier
-                                    .clip(RoundedCornerShape(20.dp))
-                                    .background(MaterialTheme.colorScheme.secondaryContainer)
+                                    .clip(RoundedCornerShape(24.dp))
+                                    .background(MaterialTheme.colorScheme.primaryContainer)
                                     .clickable {
                                         val listText = viewModel.editorBlocks.joinToString("\n\n") { it.content }
                                         val clip = context.getSystemService(Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
@@ -262,9 +263,9 @@ fun NoteEditorScreen(
                             ) {
                                 Text(
                                     text = if (isFarsi) "کپی متن" else "Copy Text",
-                                    style = MaterialTheme.typography.labelLarge.copy(
+                                    style = MaterialTheme.typography.labelMedium.copy(
                                         fontWeight = FontWeight.Bold,
-                                        color = MaterialTheme.colorScheme.onSecondaryContainer
+                                        color = MaterialTheme.colorScheme.onPrimaryContainer
                                     )
                                 )
                             }
@@ -272,8 +273,8 @@ fun NoteEditorScreen(
                             // Pill 3: Share Markdown
                             Box(
                                 modifier = Modifier
-                                    .clip(RoundedCornerShape(20.dp))
-                                    .background(MaterialTheme.colorScheme.secondaryContainer)
+                                    .clip(RoundedCornerShape(24.dp))
+                                    .background(MaterialTheme.colorScheme.primaryContainer)
                                     .clickable {
                                         val textToShare = viewModel.getAsMarkdownString()
                                         val sendIntent = Intent().apply {
@@ -290,10 +291,10 @@ fun NoteEditorScreen(
                                 contentAlignment = Alignment.Center
                             ) {
                                 Text(
-                                    text = if (isFarsi) "اشتراک مارک‌داون" else "Share MD",
-                                    style = MaterialTheme.typography.labelLarge.copy(
+                                    text = if (isFarsi) "اشتراک MD" else "Share MD",
+                                    style = MaterialTheme.typography.labelMedium.copy(
                                         fontWeight = FontWeight.Bold,
-                                        color = MaterialTheme.colorScheme.onSecondaryContainer
+                                        color = MaterialTheme.colorScheme.onPrimaryContainer
                                     )
                                 )
                             }
@@ -301,8 +302,8 @@ fun NoteEditorScreen(
                             // Pill 4: Share Plain Text
                             Box(
                                 modifier = Modifier
-                                    .clip(RoundedCornerShape(20.dp))
-                                    .background(MaterialTheme.colorScheme.secondaryContainer)
+                                    .clip(RoundedCornerShape(24.dp))
+                                    .background(MaterialTheme.colorScheme.primaryContainer)
                                     .clickable {
                                         val textToShare = viewModel.editorBlocks.joinToString("\n\n") { it.content }
                                         val sendIntent = Intent().apply {
@@ -320,9 +321,9 @@ fun NoteEditorScreen(
                             ) {
                                 Text(
                                     text = if (isFarsi) "اشتراک متنی" else "Share Text",
-                                    style = MaterialTheme.typography.labelLarge.copy(
+                                    style = MaterialTheme.typography.labelMedium.copy(
                                         fontWeight = FontWeight.Bold,
-                                        color = MaterialTheme.colorScheme.onSecondaryContainer
+                                        color = MaterialTheme.colorScheme.onPrimaryContainer
                                     )
                                 )
                             }
