@@ -1,0 +1,612 @@
+package com.example.ui.viewmodel
+
+import android.app.Application
+import android.content.Context
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.viewModelScope
+import com.example.data.database.AppDatabase
+import com.example.data.database.BlockEntity
+import com.example.data.database.FolderEntity
+import com.example.data.database.NoteEntity
+import com.example.data.repository.BackupHelper
+import com.example.data.repository.PoetryRepository
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
+import java.io.File
+import org.json.JSONArray
+import org.json.JSONObject
+
+class PoetryViewModel(application: Application) : AndroidViewModel(application) {
+    private val db = AppDatabase.getDatabase(application)
+    private val repository = PoetryRepository(db)
+
+    private val prefs = application.getSharedPreferences("poetry_prefs", Context.MODE_PRIVATE)
+
+    // --- Global Configuration ---
+    var isFarsi by mutableStateOf(true)
+        private set
+    var darkTheme by mutableStateOf(false)
+        private set
+    var languageSetting by mutableStateOf("auto")
+        private set
+
+    private fun updateIsFarsi() {
+        isFarsi = when (languageSetting) {
+            "fa" -> true
+            "en" -> false
+            else -> {
+                java.util.Locale.getDefault().language == "fa"
+            }
+        }
+    }
+
+    fun setLanguage(setting: String) {
+        languageSetting = setting
+        prefs.edit().putString("language_setting", setting).apply()
+        updateIsFarsi()
+    }
+
+    fun toggleLanguage() {
+        val next = when (languageSetting) {
+            "auto" -> "en"
+            "en" -> "fa"
+            else -> "auto"
+        }
+        setLanguage(next)
+    }
+
+    fun toggleTheme() {
+        darkTheme = !darkTheme
+        prefs.edit().putBoolean("dark_theme", darkTheme).apply()
+    }
+
+    // --- Exploration State ---
+    var currentFolderId by mutableStateOf<Long?>(null)
+        private set
+
+    val folderStackByBreadcrumbs = mutableStateListOf<FolderEntity>()
+
+    fun navigateIntoFolder(folder: FolderEntity) {
+        currentFolderId = folder.id
+        if (!folderStackByBreadcrumbs.any { it.id == folder.id }) {
+            folderStackByBreadcrumbs.add(folder)
+        }
+        loadCurrentFolderContents()
+    }
+
+    fun navigateUp() {
+        if (folderStackByBreadcrumbs.isNotEmpty()) {
+            folderStackByBreadcrumbs.removeLast()
+            currentFolderId = folderStackByBreadcrumbs.lastOrNull()?.id
+        } else {
+            currentFolderId = null
+        }
+        loadCurrentFolderContents()
+    }
+
+    fun navigateToBreadcrumbIndex(index: Int) {
+        if (index == -1) {
+            folderStackByBreadcrumbs.clear()
+            currentFolderId = null
+        } else if (index >= 0 && index < folderStackByBreadcrumbs.size) {
+            while (folderStackByBreadcrumbs.size > index + 1) {
+                folderStackByBreadcrumbs.removeLast()
+            }
+            currentFolderId = folderStackByBreadcrumbs.last().id
+        }
+        loadCurrentFolderContents()
+    }
+
+    // Current screen
+    var activeScreen by mutableStateOf("explorer") // "explorer", "editor", "search", "settings"
+        private set
+
+    fun navigateToScreen(screen: String) {
+        activeScreen = screen
+    }
+
+    // --- Flows for Explorer ---
+    val foldersFlow: StateFlow<List<FolderEntity>> =
+        repository.getSubFoldersFlow(null) // Dynamic flow triggers later
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    // We can fetch folders and notes dynamically according to current parentId
+    var currentFolders by mutableStateOf<List<FolderEntity>>(emptyList())
+        private set
+    var currentNotes by mutableStateOf<List<NoteEntity>>(emptyList())
+        private set
+
+    private var foldersJob: kotlinx.coroutines.Job? = null
+    private var notesJob: kotlinx.coroutines.Job? = null
+
+    fun loadCurrentFolderContents() {
+        foldersJob?.cancel()
+        notesJob?.cancel()
+        foldersJob = viewModelScope.launch {
+            repository.getSubFoldersFlow(currentFolderId).collect {
+                currentFolders = it
+            }
+        }
+        notesJob = viewModelScope.launch {
+            repository.getNotesInFolderFlow(currentFolderId).collect {
+                currentNotes = it
+            }
+        }
+    }
+
+    init {
+        languageSetting = prefs.getString("language_setting", "auto") ?: "auto"
+        updateIsFarsi()
+        darkTheme = prefs.getBoolean("dark_theme", false)
+        loadCurrentFolderContents()
+    }
+
+    fun changeActiveFolder(id: Long?) {
+        currentFolderId = id
+        // Reset breadcrumbs stack
+        viewModelScope.launch {
+            folderStackByBreadcrumbs.clear()
+            var nextId = id
+            val tempStack = mutableListOf<FolderEntity>()
+            while (nextId != null) {
+                val fObj = repository.getFolderById(nextId)
+                if (fObj != null) {
+                    tempStack.add(0, fObj)
+                    nextId = fObj.parentId
+                } else {
+                    break
+                }
+            }
+            folderStackByBreadcrumbs.addAll(tempStack)
+            loadCurrentFolderContents()
+        }
+    }
+
+    // --- Folder CRUD operations ---
+    fun createFolder(name: String) {
+        viewModelScope.launch {
+            repository.insertFolder(name, currentFolderId)
+        }
+    }
+
+    fun renameFolder(folderId: Long, newName: String) {
+        viewModelScope.launch {
+            repository.renameFolder(folderId, newName)
+        }
+    }
+
+    fun deleteFolderCascade(folderId: Long) {
+        viewModelScope.launch {
+            repository.deleteFolderAndCascade(folderId)
+        }
+    }
+
+    fun deleteFolderMoveContentsUp(folderId: Long) {
+        viewModelScope.launch {
+            repository.deleteFolderAndMoveContentsUp(folderId)
+        }
+    }
+
+    // --- Note CRUD operations ---
+    var activeNote by mutableStateOf<NoteEntity?>(null)
+        private set
+    var editorBlocks by mutableStateOf<List<BlockEntity>>(emptyList())
+        private set
+    var isRawMarkdownPreview by mutableStateOf(false)
+
+    fun createNote(title: String) {
+        viewModelScope.launch {
+            val farsiTitle = if (title.isBlank()) "شعر بی‌نام" else title
+            val noteId = repository.insertNote(farsiTitle, currentFolderId)
+            openNoteForEditing(noteId)
+        }
+    }
+
+    fun renameNoteActive(newName: String) {
+        val note = activeNote ?: return
+        activeNote = note.copy(title = newName)
+        viewModelScope.launch {
+            repository.updateNoteTitle(note.id, newName)
+        }
+    }
+
+    fun deleteNoteCascade(noteId: Long) {
+        viewModelScope.launch {
+            repository.deleteNoteAndCascade(noteId)
+        }
+    }
+
+    fun duplicateNote(noteId: Long) {
+        viewModelScope.launch {
+            repository.duplicateNote(noteId)
+        }
+    }
+
+    fun moveNote(noteId: Long, targetFolderId: Long?) {
+        viewModelScope.launch {
+            repository.moveNoteToFolder(noteId, targetFolderId)
+        }
+    }
+
+    fun updateNoteTags(tagsCsv: String) {
+        val note = activeNote ?: return
+        activeNote = note.copy(tags = tagsCsv)
+        viewModelScope.launch {
+            repository.updateNoteTags(note.id, tagsCsv)
+        }
+    }
+
+    // --- Editor Blocks engine ---
+    fun openNoteForEditing(noteId: Long) {
+        isRawMarkdownPreview = false
+        viewModelScope.launch {
+            val note = repository.getNoteById(noteId)
+            if (note != null) {
+                activeNote = note
+                val blocks = repository.getBlocksForNote(noteId)
+                editorBlocks = blocks
+            }
+        }
+        navigateToScreen("editor")
+    }
+
+    fun saveEditorBlocks() {
+        val note = activeNote ?: return
+        viewModelScope.launch {
+            repository.saveBlocks(note.id, editorBlocks)
+        }
+    }
+
+    fun addNewBlockAtEnd(type: String) {
+        val note = activeNote ?: return
+        val newBlock = BlockEntity(
+            noteId = note.id,
+            type = type,
+            content = "",
+            orderIndex = editorBlocks.size
+        )
+        editorBlocks = editorBlocks + newBlock
+        saveEditorBlocks()
+    }
+
+    fun updateBlock(index: Int, block: BlockEntity) {
+        val list = editorBlocks.toMutableList()
+        if (index in list.indices) {
+            list[index] = block
+            editorBlocks = list
+            saveEditorBlocks()
+        }
+    }
+
+    fun deleteBlock(index: Int) {
+        val list = editorBlocks.toMutableList()
+        if (index in list.indices) {
+            list.removeAt(index)
+            editorBlocks = list
+            saveEditorBlocks()
+        }
+    }
+
+    fun moveBlockUp(index: Int) {
+        if (index <= 0 || index >= editorBlocks.size) return
+        val list = editorBlocks.toMutableList()
+        val temp = list[index]
+        list[index] = list[index - 1]
+        list[index - 1] = temp
+        editorBlocks = list
+        saveEditorBlocks()
+    }
+
+    fun moveBlockDown(index: Int) {
+        if (index < 0 || index >= editorBlocks.size - 1) return
+        val list = editorBlocks.toMutableList()
+        val temp = list[index]
+        list[index] = list[index + 1]
+        list[index + 1] = temp
+        editorBlocks = list
+        saveEditorBlocks()
+    }
+
+    // Import/Export helper methods
+    fun getAsMarkdownString(): String {
+        val note = activeNote ?: return ""
+        val sb = java.lang.StringBuilder()
+        sb.append("# ${note.title}\n\n")
+        if (note.tags.isNotBlank()) {
+            sb.append("**Tags**: ${note.tags}\n\n")
+        }
+        sb.append("---\n\n")
+        for (b in editorBlocks) {
+            when (b.type) {
+                "H1" -> sb.append("# ${b.content}\n\n")
+                "H2" -> sb.append("## ${b.content}\n\n")
+                "H3" -> sb.append("### ${b.content}\n\n")
+                "BULLET_LIST" -> sb.append("* ${b.content}\n\n")
+                "NUMBER_LIST" -> {
+                    val num = b.meta ?: "1"
+                    sb.append("$num. ${b.content}\n\n")
+                }
+                "BLOCKQUOTE" -> sb.append("> ${b.content}\n\n")
+                "CODE" -> {
+                    val lang = b.meta ?: ""
+                    sb.append("```$lang\n${b.content}\n```\n\n")
+                }
+                "TABLE" -> {
+                    sb.append(formatTableToMarkdown(b.content))
+                    sb.append("\n\n")
+                }
+                "DIVIDER" -> sb.append("---\n\n")
+                "IMAGE" -> {
+                    val caption = b.meta ?: ""
+                    sb.append("![${caption}](${b.content})\n\n")
+                }
+                else -> sb.append("${b.content}\n\n") // Paragraph
+            }
+        }
+        return sb.toString()
+    }
+
+    private fun formatTableToMarkdown(serialized: String): String {
+        return try {
+            val json = JSONObject(serialized)
+            val rows = json.getJSONArray("cells")
+            val sb = java.lang.StringBuilder()
+            if (rows.length() == 0) return ""
+
+            // Draw header row
+            val firstRow = rows.getJSONArray(0)
+            sb.append("|")
+            for (c in 0 until firstRow.length()) {
+                sb.append(" ${firstRow.getString(c)} |")
+            }
+            sb.append("\n|")
+            for (c in 0 until firstRow.length()) {
+                sb.append(" --- |")
+            }
+            sb.append("\n")
+
+            // Draw data rows
+            for (r in 1 until rows.length()) {
+                val rowCells = rows.getJSONArray(r)
+                sb.append("|")
+                for (c in 0 until rowCells.length()) {
+                    sb.append(" ${rowCells.getString(c)} |")
+                }
+                sb.append("\n")
+            }
+            sb.toString()
+        } catch (e: Exception) {
+            "| Error | Rendering | Table |\n|---|---|---|\n| $serialized | | |"
+        }
+    }
+
+    // Import a markdown document as Note
+    fun importMarkdownFromText(title: String, mdString: String) {
+        viewModelScope.launch {
+            val noteId = repository.insertNote(title, currentFolderId)
+            val blocks = parseMarkdownToBlocks(mdString)
+            repository.saveBlocks(noteId, blocks)
+            openNoteForEditing(noteId)
+        }
+    }
+
+    private fun parseMarkdownToBlocks(md: String): List<BlockEntity> {
+        val lines = md.lines()
+        val blocks = mutableListOf<BlockEntity>()
+        var inCode = false
+        var codeContent = java.lang.StringBuilder()
+        var codeLang = ""
+
+        for (line in lines) {
+            val trimmed = line.trim()
+            if (trimmed.startsWith("```")) {
+                if (inCode) {
+                    blocks.add(
+                        BlockEntity(
+                            noteId = 0,
+                            type = "CODE",
+                            content = codeContent.toString().trimEnd(),
+                            orderIndex = blocks.size,
+                            meta = codeLang
+                        )
+                    )
+                    inCode = false
+                    codeContent = java.lang.StringBuilder()
+                    codeLang = ""
+                } else {
+                    inCode = true
+                    codeLang = trimmed.substring(3).trim()
+                }
+                continue
+            }
+
+            if (inCode) {
+                codeContent.append(line).append("\n")
+                continue
+            }
+
+            if (trimmed.isEmpty()) continue
+
+            when {
+                trimmed.startsWith("# ") -> {
+                    blocks.add(BlockEntity(noteId = 0, type = "H1", content = trimmed.substring(2).trim(), orderIndex = blocks.size))
+                }
+                trimmed.startsWith("## ") -> {
+                    blocks.add(BlockEntity(noteId = 0, type = "H2", content = trimmed.substring(3).trim(), orderIndex = blocks.size))
+                }
+                trimmed.startsWith("### ") -> {
+                    blocks.add(BlockEntity(noteId = 0, type = "H3", content = trimmed.substring(4).trim(), orderIndex = blocks.size))
+                }
+                trimmed.startsWith("> ") -> {
+                    blocks.add(BlockEntity(noteId = 0, type = "BLOCKQUOTE", content = trimmed.substring(2).trim(), orderIndex = blocks.size))
+                }
+                trimmed.startsWith("* ") || trimmed.startsWith("- ") -> {
+                    blocks.add(BlockEntity(noteId = 0, type = "BULLET_LIST", content = trimmed.substring(2).trim(), orderIndex = blocks.size))
+                }
+                trimmed.firstOrNull()?.isDigit() == true && trimmed.contains(". ") -> {
+                    val dotIdx = trimmed.indexOf(". ")
+                    val num = trimmed.substring(0, dotIdx).trim()
+                    val text = trimmed.substring(dotIdx + 2).trim()
+                    blocks.add(BlockEntity(noteId = 0, type = "NUMBER_LIST", content = text, orderIndex = blocks.size, meta = num))
+                }
+                trimmed == "---" || trimmed == "***" -> {
+                    blocks.add(BlockEntity(noteId = 0, type = "DIVIDER", content = "", orderIndex = blocks.size))
+                }
+                trimmed.startsWith("![") && trimmed.contains("](") && trimmed.endsWith(")") -> {
+                    val capIdx = trimmed.indexOf("]")
+                    val caption = trimmed.substring(2, capIdx)
+                    val url = trimmed.substring(capIdx + 2, trimmed.length - 1)
+                    blocks.add(BlockEntity(noteId = 0, type = "IMAGE", content = url, orderIndex = blocks.size, meta = caption))
+                }
+                else -> {
+                    // Regular paragraph text
+                    blocks.add(BlockEntity(noteId = 0, type = "PARAGRAPH", content = line, orderIndex = blocks.size))
+                }
+            }
+        }
+
+        if (blocks.isEmpty()) {
+            blocks.add(BlockEntity(noteId = 0, type = "PARAGRAPH", content = "", orderIndex = 0))
+        }
+        return blocks
+    }
+
+    // --- Search engine state ---
+    var searchQuery by mutableStateOf("")
+    var searchTagFilter by mutableStateOf("")
+    var searchFolderFilter by mutableStateOf<Long?>(null)
+    var searchTypeFilter by mutableStateOf("") // "ALL", "CODE", "TABLE", "IMAGE", "TEXT"
+    var isRegexSearch by mutableStateOf(false)
+
+    var searchResults by mutableStateOf<List<SearchResultItem>>(emptyList())
+        private set
+
+    fun performSearch() {
+        viewModelScope.launch {
+            val allNotes = mutableListOf<NoteEntity>()
+            // Query all notes from DB
+            db.noteDao().getAllNotesFlow().collect { list ->
+                val filtered = list.filter { note ->
+                    // Folder filter
+                    if (searchFolderFilter != null && note.folderId != searchFolderFilter) return@filter false
+
+                    // Tag filter
+                    if (searchTagFilter.isNotBlank()) {
+                        val noteTags = note.tags.split(",").map { it.trim().lowercase() }
+                        if (!noteTags.contains(searchTagFilter.trim().lowercase())) return@filter false
+                    }
+
+                    // Query filtering
+                    val blocksGroup = db.blockDao().getBlocksForNote(note.id)
+
+                    // Block Type filter
+                    if (searchTypeFilter.isNotBlank() && searchTypeFilter != "ALL") {
+                        val hasType = blocksGroup.any { b ->
+                            when (searchTypeFilter) {
+                                "CODE" -> b.type == "CODE"
+                                "TABLE" -> b.type == "TABLE"
+                                "IMAGE" -> b.type == "IMAGE"
+                                "TEXT" -> b.type in listOf("PARAGRAPH", "H1", "H2", "H3", "BLOCKQUOTE")
+                                else -> true
+                            }
+                        }
+                        if (!hasType) return@filter false
+                    }
+
+                    if (searchQuery.isBlank()) return@filter true
+
+                    // Check if title or any block content matches
+                    if (isRegexSearch) {
+                        try {
+                            val regex = searchQuery.toRegex(RegexOption.IGNORE_CASE)
+                            regex.containsMatchIn(note.title) || blocksGroup.any { regex.containsMatchIn(it.content) }
+                        } catch (e: Exception) {
+                            // Invalid regex fallback
+                            note.title.contains(searchQuery, ignoreCase = true) || blocksGroup.any { it.content.contains(searchQuery, ignoreCase = true) }
+                        }
+                    } else {
+                        note.title.contains(searchQuery, ignoreCase = true) || blocksGroup.any { it.content.contains(searchQuery, ignoreCase = true) }
+                    }
+                }
+
+                // Transform to search items containing snippets
+                val resultItems = filtered.map { note ->
+                    val blocksGroup = db.blockDao().getBlocksForNote(note.id)
+                    var snippet = ""
+                    for (b in blocksGroup) {
+                        if (searchQuery.isNotBlank() && b.content.contains(searchQuery, ignoreCase = true)) {
+                            val idx = b.content.indexOf(searchQuery, ignoreCase = true)
+                            val start = maxOf(0, idx - 30)
+                            val end = minOf(b.content.length, idx + searchQuery.length + 30)
+                            snippet = "..." + b.content.substring(start, end) + "..."
+                            break
+                        }
+                    }
+                    if (snippet.isBlank() && blocksGroup.isNotEmpty()) {
+                        snippet = blocksGroup.first().content.take(60)
+                    }
+
+                    // Find folder breadcrumbs
+                    val pathName = if (note.folderId != null) {
+                        val folder = repository.getFolderById(note.folderId)
+                        folder?.name ?: ""
+                    } else {
+                        ""
+                    }
+
+                    SearchResultItem(
+                        note = note,
+                        snippet = snippet,
+                        parentFolderName = pathName
+                    )
+                }
+
+                searchResults = resultItems
+            }
+        }
+    }
+
+    // --- ZIP Archiving Exports / Imports ---
+    var backupStatusMessage by mutableStateOf("")
+
+    fun triggerExportBackup(context: Context, onComplete: (File?) -> Unit) {
+        viewModelScope.launch {
+            val zipFile = BackupHelper.exportToZip(context, db)
+            backupStatusMessage = if (zipFile != null) {
+                if (isFarsi) "نسخه فایل پشتیبان شعر شما آماده اشتراک‌گذاری شد!" else "ZIP file backup ready for sharing!"
+            } else {
+                if (isFarsi) "خرابی در صدور پشتیبان!" else "Failed to build backup archive."
+            }
+            onComplete(zipFile)
+        }
+    }
+
+    fun triggerImportBackup(context: Context, zipFile: File, onComplete: (Boolean) -> Unit) {
+        viewModelScope.launch {
+            val success = BackupHelper.importFromZip(context, zipFile, db)
+            backupStatusMessage = if (success) {
+                if (isFarsi) "نسخه اطلاعات با موفقیت بازنشانی شد!" else "All directory data restored successfully!"
+            } else {
+                if (isFarsi) "وارد کردن فایل پشتیبان با خطا مواجه شد!" else "Failed to import database archive."
+            }
+            if (success) {
+                // Refresh all folders and content
+                changeActiveFolder(null)
+            }
+            onComplete(success)
+        }
+    }
+}
+
+data class SearchResultItem(
+    val note: NoteEntity,
+    val snippet: String,
+    val parentFolderName: String
+)

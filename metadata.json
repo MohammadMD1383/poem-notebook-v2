@@ -1,0 +1,6 @@
+{
+  "name": "دفتر اشعار",
+  "description": "یک دفتر یادداشت کاملاً آفلاین و بلاک‌محور با پشتیبانی عالی از زبان فارسی (RTL) و پوشه‌بندی نامحدود",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
