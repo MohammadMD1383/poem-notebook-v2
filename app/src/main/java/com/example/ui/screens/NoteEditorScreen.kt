@@ -24,6 +24,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
@@ -138,6 +141,7 @@ fun NoteEditorScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(innerPadding)
+                .imePadding()
                 .background(MaterialTheme.colorScheme.background)
                 .clickable(
                     interactionSource = remember { MutableInteractionSource() },
@@ -278,23 +282,6 @@ fun NoteEditorScreen(
                                 },
                                 onFocus = {
                                     focusedBlockIndex = index
-                                },
-                                onBlockAction = { action ->
-                                    when (action) {
-                                        "UP" -> viewModel.moveBlockUp(index)
-                                        "DOWN" -> viewModel.moveBlockDown(index)
-                                        "DELETE" -> {
-                                            viewModel.deleteBlock(index)
-                                            focusedBlockIndex = null
-                                            focusManager.clearFocus()
-                                        }
-                                        "RTL" -> viewModel.updateBlock(index, block.copy(isRtl = true))
-                                        "LTR" -> viewModel.updateBlock(index, block.copy(isRtl = false))
-                                        "AUTO_DIR" -> viewModel.updateBlock(index, block.copy(isRtl = null))
-                                    }
-                                },
-                                onTransformBlock = { targetType ->
-                                    viewModel.updateBlock(index, block.copy(type = targetType))
                                 }
                             )
                         }
@@ -322,6 +309,130 @@ fun NoteEditorScreen(
                                         color = MaterialTheme.colorScheme.primary,
                                         fontWeight = FontWeight.Bold
                                     )
+                                }
+                            }
+                        }
+                    }
+
+                    // Sticky bottom block controls toolbar
+                    if (focusedBlockIndex != null) {
+                        val activeBlock = viewModel.editorBlocks.getOrNull(focusedBlockIndex!!)
+                        if (activeBlock != null) {
+                            val activeBlockIndex = focusedBlockIndex!!
+                            val isBlockRtl = when (activeBlock.isRtl) {
+                                true -> true
+                                false -> false
+                                null -> {
+                                    val firstChar = activeBlock.content.trim().firstOrNull() ?: ' '
+                                    firstChar.code in 0x0600..0x06FF || firstChar.code in 0x0750..0x077F || firstChar.code in 0xFB50..0xFDFF || firstChar.code in 0xFE70..0xFEFF
+                                }
+                            }
+                            val toolbarLayoutDirection = if (isBlockRtl) LayoutDirection.Rtl else LayoutDirection.Ltr
+                            
+                            CompositionLocalProvider(LocalLayoutDirection provides toolbarLayoutDirection) {
+                                Card(
+                                    modifier = Modifier
+                                        .align(Alignment.BottomCenter)
+                                        .fillMaxWidth()
+                                        .padding(16.dp)
+                                        .navigationBarsPadding(),
+                                    colors = CardDefaults.cardColors(
+                                        containerColor = MaterialTheme.colorScheme.surfaceVariant
+                                    ),
+                                    elevation = CardDefaults.cardElevation(defaultElevation = 6.dp)
+                                ) {
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .padding(horizontal = 8.dp, vertical = 4.dp),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        // Block type morph dropdown selector
+                                        var showMorphMenu by remember { mutableStateOf(false) }
+                                        Box {
+                                            TextButton(onClick = { showMorphMenu = true }) {
+                                                Text(activeBlock.type, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                                                Icon(Icons.Default.ArrowDropDown, contentDescription = null, modifier = Modifier.size(16.dp))
+                                            }
+                                            DropdownMenu(expanded = showMorphMenu, onDismissRequest = { showMorphMenu = false }) {
+                                                listOf("PARAGRAPH", "H1", "H2", "H3", "BULLET_LIST", "NUMBER_LIST", "BLOCKQUOTE", "DIVIDER").forEach { t ->
+                                                    DropdownMenuItem(
+                                                        text = { Text(t) },
+                                                        onClick = {
+                                                            viewModel.updateBlock(activeBlockIndex, activeBlock.copy(type = t))
+                                                            showMorphMenu = false
+                                                        }
+                                                    )
+                                                }
+                                            }
+                                        }
+
+                                        // Move Up, Down, Delete, and Direction actions
+                                        Row(
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(2.dp)
+                                        ) {
+                                            // RTL direction override
+                                            IconButton(onClick = { 
+                                                viewModel.updateBlock(activeBlockIndex, activeBlock.copy(isRtl = true))
+                                            }) {
+                                                Icon(Icons.Default.AlignHorizontalRight, contentDescription = null, modifier = Modifier.size(18.dp))
+                                            }
+                                            IconButton(onClick = { 
+                                                viewModel.updateBlock(activeBlockIndex, activeBlock.copy(isRtl = false))
+                                            }) {
+                                                Icon(Icons.Default.AlignHorizontalLeft, contentDescription = null, modifier = Modifier.size(18.dp))
+                                            }
+                                            IconButton(onClick = { 
+                                                viewModel.updateBlock(activeBlockIndex, activeBlock.copy(isRtl = null))
+                                            }) {
+                                                Icon(Icons.Default.Autorenew, contentDescription = null, modifier = Modifier.size(18.dp))
+                                            }
+
+                                            VerticalDivider(modifier = Modifier.height(20.dp).padding(horizontal = 4.dp), color = MaterialTheme.colorScheme.outline)
+
+                                            IconButton(
+                                                onClick = { 
+                                                    if (activeBlockIndex > 0) {
+                                                        viewModel.moveBlockUp(activeBlockIndex)
+                                                        focusedBlockIndex = activeBlockIndex - 1
+                                                    }
+                                                },
+                                                enabled = activeBlockIndex > 0
+                                            ) {
+                                                Icon(
+                                                    imageVector = Icons.Default.ArrowUpward, 
+                                                    contentDescription = null, 
+                                                    modifier = Modifier.size(18.dp),
+                                                    tint = if (activeBlockIndex > 0) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.38f)
+                                                )
+                                            }
+                                            IconButton(
+                                                onClick = { 
+                                                    if (activeBlockIndex < viewModel.editorBlocks.lastIndex) {
+                                                        viewModel.moveBlockDown(activeBlockIndex)
+                                                        focusedBlockIndex = activeBlockIndex + 1
+                                                    }
+                                                },
+                                                enabled = activeBlockIndex < viewModel.editorBlocks.lastIndex
+                                            ) {
+                                                Icon(
+                                                    imageVector = Icons.Default.ArrowDownward, 
+                                                    contentDescription = null, 
+                                                    modifier = Modifier.size(18.dp),
+                                                    tint = if (activeBlockIndex < viewModel.editorBlocks.lastIndex) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.38f)
+                                                )
+                                            }
+                                            IconButton(onClick = { 
+                                                viewModel.deleteBlock(activeBlockIndex)
+                                                focusedBlockIndex = null
+                                                focusManager.clearFocus()
+                                            }) {
+                                                Icon(Icons.Default.Delete, contentDescription = null, modifier = Modifier.size(18.dp), tint = MaterialTheme.colorScheme.error)
+                                            }
+                                        }
+                                    }
                                 }
                             }
                         }
@@ -445,9 +556,7 @@ fun BlockCard(
     isFocused: Boolean,
     onContentChange: (String) -> Unit,
     onMetaChange: (String) -> Unit,
-    onFocus: () -> Unit,
-    onBlockAction: (String) -> Unit,
-    onTransformBlock: (String) -> Unit
+    onFocus: () -> Unit
 ) {
     // Determine layout directions
     val blockIsRtl = when (block.isRtl) {
@@ -550,34 +659,47 @@ fun BlockCard(
                 }
                 "BLOCKQUOTE" -> {
                     // Styled as an elegant Persian verse block with gold left/right border
-                    Row(
+                    val tertiaryColor = MaterialTheme.colorScheme.tertiary
+                    Box(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(IntrinsicSize.Min)
                             .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.05f), shape = RoundedCornerShape(6.dp))
-                            .padding(horizontal = 12.dp, vertical = 10.dp),
-                        horizontalArrangement = Arrangement.Center,
-                        verticalAlignment = Alignment.CenterVertically
+                            .drawBehind {
+                                val barWidth = 3.dp.toPx()
+                                if (blockIsRtl) {
+                                    // Draw on the far right edge of the container
+                                    drawRect(
+                                        color = tertiaryColor,
+                                        topLeft = Offset(size.width - barWidth, 0f),
+                                        size = Size(barWidth, size.height)
+                                    )
+                                } else {
+                                    // Draw on the far left edge of the container
+                                    drawRect(
+                                        color = tertiaryColor,
+                                        topLeft = Offset(0f, 0f),
+                                        size = Size(barWidth, size.height)
+                                    )
+                                }
+                            }
+                            .padding(
+                                start = if (blockIsRtl) 16.dp else 20.dp,
+                                end = if (blockIsRtl) 20.dp else 16.dp,
+                                top = 12.dp,
+                                bottom = 12.dp
+                            )
                     ) {
-                        Box(
-                            modifier = Modifier
-                                .width(3.dp)
-                                .fillMaxHeight()
-                                .background(MaterialTheme.colorScheme.tertiary, shape = RoundedCornerShape(2.dp))
-                        )
-                        Spacer(modifier = Modifier.width(12.dp))
                         BasicTextField(
                             value = block.content,
                             onValueChange = onContentChange,
                             modifier = Modifier
-                                .weight(1f)
-                                .padding(horizontal = 4.dp)
+                                .fillMaxWidth()
                                 .onFocusChanged { if (it.isFocused) onFocus() },
                             textStyle = MaterialTheme.typography.bodyLarge.copy(
                                 fontStyle = FontStyle.Italic,
                                 color = MaterialTheme.colorScheme.onBackground,
                                 textAlign = defaultAlignment,
-                                letterSpacing = 0.sp
+                                letterSpacing = 0.5.sp
                             )
                         )
                     }
@@ -772,67 +894,6 @@ fun BlockCard(
                 }
             }
 
-            // ON FOCUS OVERLAY TOOLBAR
-            if (isFocused) {
-                Spacer(modifier = Modifier.height(8.dp))
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .background(MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.5f), RoundedCornerShape(8.dp))
-                        .padding(4.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    // Block type morph dropdown selector
-                    var showMorphMenu by remember { mutableStateOf(false) }
-                    Box {
-                        TextButton(onClick = { showMorphMenu = true }) {
-                            Text(block.type, fontSize = 11.sp, fontWeight = FontWeight.Bold)
-                            Icon(Icons.Default.ArrowDropDown, contentDescription = null, modifier = Modifier.size(16.dp))
-                        }
-                        DropdownMenu(expanded = showMorphMenu, onDismissRequest = { showMorphMenu = false }) {
-                            listOf("PARAGRAPH", "H1", "H2", "H3", "BULLET_LIST", "NUMBER_LIST", "BLOCKQUOTE", "DIVIDER").forEach { t ->
-                                DropdownMenuItem(
-                                    text = { Text(t) },
-                                    onClick = {
-                                        onTransformBlock(t)
-                                        showMorphMenu = false
-                                    }
-                                )
-                            }
-                        }
-                    }
-
-                    // Move Up, Down, Delete actions
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(4.dp)
-                    ) {
-                        // RTL direction override
-                        IconButton(onClick = { onBlockAction("RTL") }) {
-                            Icon(Icons.Default.AlignHorizontalRight, contentDescription = null, modifier = Modifier.size(18.dp))
-                        }
-                        IconButton(onClick = { onBlockAction("LTR") }) {
-                            Icon(Icons.Default.AlignHorizontalLeft, contentDescription = null, modifier = Modifier.size(18.dp))
-                        }
-                        IconButton(onClick = { onBlockAction("AUTO_DIR") }) {
-                            Icon(Icons.Default.Autorenew, contentDescription = null, modifier = Modifier.size(18.dp))
-                        }
-
-                        VerticalDivider(modifier = Modifier.height(20.dp), color = MaterialTheme.colorScheme.outline)
-
-                        IconButton(onClick = { onBlockAction("UP") }) {
-                            Icon(Icons.Default.ArrowUpward, contentDescription = null, modifier = Modifier.size(18.dp))
-                        }
-                        IconButton(onClick = { onBlockAction("DOWN") }) {
-                            Icon(Icons.Default.ArrowDownward, contentDescription = null, modifier = Modifier.size(18.dp))
-                        }
-                        IconButton(onClick = { onBlockAction("DELETE") }) {
-                            Icon(Icons.Default.Delete, contentDescription = null, modifier = Modifier.size(18.dp), tint = MaterialTheme.colorScheme.error)
-                        }
-                    }
-                }
-            }
         }
     }
 }
