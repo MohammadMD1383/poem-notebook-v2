@@ -79,8 +79,7 @@ fun ExplorerScreen(
                 title = {
                     Text(
                         text = Translations.get("app_name", isFarsi),
-                        fontWeight = FontWeight.Bold,
-                        fontStyle = androidx.compose.ui.text.font.FontStyle.Italic
+                        fontWeight = FontWeight.Bold
                     )
                 },
                 actions = {
