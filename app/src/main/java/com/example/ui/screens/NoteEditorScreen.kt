@@ -794,95 +794,223 @@ fun NoteEditorScreen(
                                     ),
                                     elevation = CardDefaults.cardElevation(defaultElevation = 6.dp)
                                 ) {
-                                    Row(
+                                    Column(
                                         modifier = Modifier
                                             .fillMaxWidth()
-                                            .padding(horizontal = 8.dp, vertical = 4.dp),
-                                        horizontalArrangement = Arrangement.SpaceBetween,
-                                        verticalAlignment = Alignment.CenterVertically
+                                            .padding(horizontal = 8.dp, vertical = 6.dp),
+                                        verticalArrangement = Arrangement.spacedBy(4.dp)
                                     ) {
-                                        // Block type morph dropdown selector
-                                        var showMorphMenu by remember { mutableStateOf(false) }
-                                        Box {
-                                            TextButton(onClick = { showMorphMenu = true }) {
-                                                Text(activeBlock.type, fontSize = 11.sp, fontWeight = FontWeight.Bold)
-                                                Icon(Icons.Default.ArrowDropDown, contentDescription = null, modifier = Modifier.size(16.dp))
+                                        Row(
+                                            modifier = Modifier.fillMaxWidth(),
+                                            horizontalArrangement = Arrangement.SpaceBetween,
+                                            verticalAlignment = Alignment.CenterVertically
+                                        ) {
+                                            // Block type morph dropdown selector
+                                            var showMorphMenu by remember { mutableStateOf(false) }
+                                            Box {
+                                                TextButton(onClick = { showMorphMenu = true }) {
+                                                    Text(activeBlock.type, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                                                    Icon(Icons.Default.ArrowDropDown, contentDescription = null, modifier = Modifier.size(16.dp))
+                                                }
+                                                DropdownMenu(expanded = showMorphMenu, onDismissRequest = { showMorphMenu = false }) {
+                                                    listOf("PARAGRAPH", "H1", "H2", "H3", "BULLET_LIST", "NUMBER_LIST", "BLOCKQUOTE", "DIVIDER", "TABLE").forEach { t ->
+                                                        DropdownMenuItem(
+                                                            text = { Text(t) },
+                                                            onClick = {
+                                                                viewModel.updateBlock(activeBlockIndex, activeBlock.copy(type = t))
+                                                                showMorphMenu = false
+                                                            }
+                                                        )
+                                                    }
+                                                }
                                             }
-                                            DropdownMenu(expanded = showMorphMenu, onDismissRequest = { showMorphMenu = false }) {
-                                                listOf("PARAGRAPH", "H1", "H2", "H3", "BULLET_LIST", "NUMBER_LIST", "BLOCKQUOTE", "DIVIDER").forEach { t ->
-                                                    DropdownMenuItem(
-                                                        text = { Text(t) },
-                                                        onClick = {
-                                                            viewModel.updateBlock(activeBlockIndex, activeBlock.copy(type = t))
-                                                            showMorphMenu = false
+
+                                            // Move Up, Down, Delete, and Direction actions
+                                            Row(
+                                                verticalAlignment = Alignment.CenterVertically,
+                                                horizontalArrangement = Arrangement.spacedBy(2.dp)
+                                            ) {
+                                                // RTL direction override
+                                                IconButton(onClick = { 
+                                                    viewModel.updateBlock(activeBlockIndex, activeBlock.copy(isRtl = true))
+                                                }) {
+                                                    Icon(Icons.Default.AlignHorizontalRight, contentDescription = null, modifier = Modifier.size(18.dp))
+                                                }
+                                                IconButton(onClick = { 
+                                                    viewModel.updateBlock(activeBlockIndex, activeBlock.copy(isRtl = false))
+                                                }) {
+                                                    Icon(Icons.Default.AlignHorizontalLeft, contentDescription = null, modifier = Modifier.size(18.dp))
+                                                }
+                                                IconButton(onClick = { 
+                                                    viewModel.updateBlock(activeBlockIndex, activeBlock.copy(isRtl = null))
+                                                }) {
+                                                    Icon(Icons.Default.Autorenew, contentDescription = null, modifier = Modifier.size(18.dp))
+                                                }
+
+                                                VerticalDivider(modifier = Modifier.height(20.dp).padding(horizontal = 4.dp), color = MaterialTheme.colorScheme.outline)
+
+                                                IconButton(
+                                                    onClick = { 
+                                                        if (activeBlockIndex > 0) {
+                                                            viewModel.moveBlockUp(activeBlockIndex)
+                                                            focusedBlockIndex = activeBlockIndex - 1
                                                         }
+                                                    },
+                                                    enabled = activeBlockIndex > 0
+                                                ) {
+                                                    Icon(
+                                                        imageVector = Icons.Default.ArrowUpward, 
+                                                        contentDescription = null, 
+                                                        modifier = Modifier.size(18.dp),
+                                                        tint = if (activeBlockIndex > 0) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.38f)
                                                     )
+                                                }
+                                                IconButton(
+                                                    onClick = { 
+                                                        if (activeBlockIndex < viewModel.editorBlocks.lastIndex) {
+                                                            viewModel.moveBlockDown(activeBlockIndex)
+                                                            focusedBlockIndex = activeBlockIndex + 1
+                                                        }
+                                                    },
+                                                    enabled = activeBlockIndex < viewModel.editorBlocks.lastIndex
+                                                ) {
+                                                    Icon(
+                                                        imageVector = Icons.Default.ArrowDownward, 
+                                                        contentDescription = null, 
+                                                        modifier = Modifier.size(18.dp),
+                                                        tint = if (activeBlockIndex < viewModel.editorBlocks.lastIndex) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.38f)
+                                                    )
+                                                }
+                                                IconButton(onClick = { 
+                                                    viewModel.deleteBlock(activeBlockIndex)
+                                                    focusedBlockIndex = null
+                                                    focusManager.clearFocus()
+                                                }) {
+                                                    Icon(Icons.Default.Delete, contentDescription = null, modifier = Modifier.size(18.dp), tint = MaterialTheme.colorScheme.error)
                                                 }
                                             }
                                         }
 
-                                        // Move Up, Down, Delete, and Direction actions
-                                        Row(
-                                            verticalAlignment = Alignment.CenterVertically,
-                                            horizontalArrangement = Arrangement.spacedBy(2.dp)
-                                        ) {
-                                            // RTL direction override
-                                            IconButton(onClick = { 
-                                                viewModel.updateBlock(activeBlockIndex, activeBlock.copy(isRtl = true))
-                                            }) {
-                                                Icon(Icons.Default.AlignHorizontalRight, contentDescription = null, modifier = Modifier.size(18.dp))
+                                        if (activeBlock.type == "TABLE") {
+                                            HorizontalDivider(modifier = Modifier.padding(vertical = 4.dp), color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.2f))
+                                            
+                                            val tblData = remember(activeBlock.content) {
+                                                try {
+                                                    if (activeBlock.content.isBlank()) {
+                                                        JSONObject("""{"cells":[["",""],["",""]]}""")
+                                                    } else {
+                                                        JSONObject(activeBlock.content)
+                                                    }
+                                                } catch (e: Exception) {
+                                                    JSONObject("""{"cells":[["",""],["",""]]}""")
+                                                }
                                             }
-                                            IconButton(onClick = { 
-                                                viewModel.updateBlock(activeBlockIndex, activeBlock.copy(isRtl = false))
-                                            }) {
-                                                Icon(Icons.Default.AlignHorizontalLeft, contentDescription = null, modifier = Modifier.size(18.dp))
+                                            val rows = remember(tblData) {
+                                                val list = mutableListOf<MutableList<String>>()
+                                                try {
+                                                    val cells = tblData.getJSONArray("cells")
+                                                    for (r in 0 until cells.length()) {
+                                                        val rowCells = cells.getJSONArray(r)
+                                                        val rowList = mutableListOf<String>()
+                                                        for (c in 0 until rowCells.length()) {
+                                                            rowList.add(rowCells.optString(c, ""))
+                                                        }
+                                                        list.add(rowList)
+                                                    }
+                                                } catch (e: Exception) {
+                                                    list.add(mutableListOf("", ""))
+                                                    list.add(mutableListOf("", ""))
+                                                }
+                                                list
                                             }
-                                            IconButton(onClick = { 
-                                                viewModel.updateBlock(activeBlockIndex, activeBlock.copy(isRtl = null))
-                                            }) {
-                                                Icon(Icons.Default.Autorenew, contentDescription = null, modifier = Modifier.size(18.dp))
+                                            val rowCount = rows.size
+                                            val colCount = if (rowCount > 0) rows[0].size else 0
+
+                                            // We use a local helper to serialize and update
+                                            fun updateTableContent(updatedRows: List<List<String>>) {
+                                                val newTbl = JSONObject()
+                                                val cellsArray = JSONArray()
+                                                for (r in updatedRows) {
+                                                    val rowArray = JSONArray()
+                                                    for (c in r) {
+                                                        rowArray.put(c)
+                                                    }
+                                                    cellsArray.put(rowArray)
+                                                }
+                                                newTbl.put("cells", cellsArray)
+                                                viewModel.updateBlock(activeBlockIndex, activeBlock.copy(content = newTbl.toString()))
                                             }
 
-                                            VerticalDivider(modifier = Modifier.height(20.dp).padding(horizontal = 4.dp), color = MaterialTheme.colorScheme.outline)
+                                            Row(
+                                                modifier = Modifier
+                                                    .fillMaxWidth()
+                                                    .horizontalScroll(rememberScrollState()),
+                                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                                verticalAlignment = Alignment.CenterVertically
+                                            ) {
+                                                // Add Row Button
+                                                TextButton(
+                                                    onClick = {
+                                                        val newRow = mutableListOf<String>()
+                                                        repeat(colCount) { newRow.add("") }
+                                                        rows.add(newRow)
+                                                        updateTableContent(rows)
+                                                    },
+                                                    contentPadding = PaddingValues(horizontal = 6.dp, vertical = 2.dp)
+                                                ) {
+                                                    Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(14.dp))
+                                                    Spacer(modifier = Modifier.width(4.dp))
+                                                    Text(Translations.get("table_add_row", isFarsi), fontSize = 11.sp)
+                                                }
 
-                                            IconButton(
-                                                onClick = { 
-                                                    if (activeBlockIndex > 0) {
-                                                        viewModel.moveBlockUp(activeBlockIndex)
-                                                        focusedBlockIndex = activeBlockIndex - 1
-                                                    }
-                                                },
-                                                enabled = activeBlockIndex > 0
-                                            ) {
-                                                Icon(
-                                                    imageVector = Icons.Default.ArrowUpward, 
-                                                    contentDescription = null, 
-                                                    modifier = Modifier.size(18.dp),
-                                                    tint = if (activeBlockIndex > 0) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.38f)
-                                                )
-                                            }
-                                            IconButton(
-                                                onClick = { 
-                                                    if (activeBlockIndex < viewModel.editorBlocks.lastIndex) {
-                                                        viewModel.moveBlockDown(activeBlockIndex)
-                                                        focusedBlockIndex = activeBlockIndex + 1
-                                                    }
-                                                },
-                                                enabled = activeBlockIndex < viewModel.editorBlocks.lastIndex
-                                            ) {
-                                                Icon(
-                                                    imageVector = Icons.Default.ArrowDownward, 
-                                                    contentDescription = null, 
-                                                    modifier = Modifier.size(18.dp),
-                                                    tint = if (activeBlockIndex < viewModel.editorBlocks.lastIndex) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.38f)
-                                                )
-                                            }
-                                            IconButton(onClick = { 
-                                                viewModel.deleteBlock(activeBlockIndex)
-                                                focusedBlockIndex = null
-                                                focusManager.clearFocus()
-                                            }) {
-                                                Icon(Icons.Default.Delete, contentDescription = null, modifier = Modifier.size(18.dp), tint = MaterialTheme.colorScheme.error)
+                                                // Add Column Button
+                                                TextButton(
+                                                    onClick = {
+                                                        for (row in rows) {
+                                                            row.add("")
+                                                        }
+                                                        updateTableContent(rows)
+                                                    },
+                                                    contentPadding = PaddingValues(horizontal = 6.dp, vertical = 2.dp)
+                                                ) {
+                                                    Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(14.dp))
+                                                    Spacer(modifier = Modifier.width(4.dp))
+                                                    Text(Translations.get("table_add_col", isFarsi), fontSize = 11.sp)
+                                                }
+
+                                                // Delete last Row Button
+                                                TextButton(
+                                                    onClick = {
+                                                        if (rows.size > 1) {
+                                                            rows.removeLast()
+                                                            updateTableContent(rows)
+                                                        }
+                                                    },
+                                                    contentPadding = PaddingValues(horizontal = 6.dp, vertical = 2.dp),
+                                                    colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error)
+                                                ) {
+                                                    Icon(Icons.Default.Delete, contentDescription = null, modifier = Modifier.size(14.dp))
+                                                    Spacer(modifier = Modifier.width(4.dp))
+                                                    Text(Translations.get("table_del_row", isFarsi), fontSize = 11.sp)
+                                                }
+
+                                                // Delete last Column Button
+                                                TextButton(
+                                                    onClick = {
+                                                        if (colCount > 1) {
+                                                            for (row in rows) {
+                                                                row.removeLast()
+                                                            }
+                                                            updateTableContent(rows)
+                                                        }
+                                                    },
+                                                    contentPadding = PaddingValues(horizontal = 6.dp, vertical = 2.dp),
+                                                    colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error)
+                                                ) {
+                                                    Icon(Icons.Default.Delete, contentDescription = null, modifier = Modifier.size(14.dp))
+                                                    Spacer(modifier = Modifier.width(4.dp))
+                                                    Text(Translations.get("table_del_col", isFarsi), fontSize = 11.sp)
+                                                }
                                             }
                                         }
                                     }
@@ -1439,68 +1567,6 @@ fun TableBlockEditor(
                             modifier = Modifier.fillMaxWidth().onFocusChanged { if (isEditable && it.isFocused) onFocus() }
                         )
                     }
-                }
-            }
-        }
-
-        if (isEditable) {
-            Spacer(modifier = Modifier.height(8.dp))
-
-            // Table controllers
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(4.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                TextButton(
-                    onClick = {
-                        // Add Row
-                        val newRow = mutableListOf<String>()
-                        repeat(colCount) { newRow.add("") }
-                        rows.add(newRow)
-                        saveTableChanges(rows, onTableDataChange)
-                    },
-                    contentPadding = PaddingValues(horizontal = 4.dp, vertical = 2.dp)
-                ) {
-                    Text(Translations.get("table_add_row", isFarsi), fontSize = 11.sp)
-                }
-                TextButton(
-                    onClick = {
-                        // Add Col
-                        for (row in rows) {
-                            row.add("")
-                        }
-                        saveTableChanges(rows, onTableDataChange)
-                    },
-                    contentPadding = PaddingValues(horizontal = 4.dp, vertical = 2.dp)
-                ) {
-                    Text(Translations.get("table_add_col", isFarsi), fontSize = 11.sp)
-                }
-                TextButton(
-                    onClick = {
-                        // Delete last Row
-                        if (rows.size > 1) {
-                            rows.removeLast()
-                            saveTableChanges(rows, onTableDataChange)
-                        }
-                    },
-                    contentPadding = PaddingValues(horizontal = 4.dp, vertical = 2.dp)
-                ) {
-                    Text(Translations.get("table_del_row", isFarsi), fontSize = 11.sp, color = MaterialTheme.colorScheme.error)
-                }
-                TextButton(
-                    onClick = {
-                        // Delete last Col
-                        if (colCount > 1) {
-                            for (row in rows) {
-                                row.removeLast()
-                            }
-                            saveTableChanges(rows, onTableDataChange)
-                        }
-                    },
-                    contentPadding = PaddingValues(horizontal = 4.dp, vertical = 2.dp)
-                ) {
-                    Text(Translations.get("table_del_col", isFarsi), fontSize = 11.sp, color = MaterialTheme.colorScheme.error)
                 }
             }
         }
