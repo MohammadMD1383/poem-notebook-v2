@@ -1459,7 +1459,10 @@ fun BlockCard(
                                     letterSpacing = 0.sp
                                 ),
                                 decorationBox = { innerTextField ->
-                                    Box(modifier = Modifier.fillMaxWidth()) {
+                                    Box(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        contentAlignment = if (blockAlignment == TextAlign.Center) Alignment.Center else if (blockIsRtl) Alignment.CenterEnd else Alignment.CenterStart
+                                    ) {
                                         if ((block.meta ?: "").isEmpty() && isEditable) {
                                             Text(
                                                 text = Translations.get("image_caption", isFarsi),
@@ -1488,7 +1491,10 @@ fun BlockCard(
                             letterSpacing = 0.sp
                         ),
                         decorationBox = { innerTextField ->
-                            Box(modifier = Modifier.fillMaxWidth()) {
+                            Box(
+                                modifier = Modifier.fillMaxWidth(),
+                                contentAlignment = if (blockAlignment == TextAlign.Center) Alignment.Center else if (blockIsRtl) Alignment.CenterEnd else Alignment.CenterStart
+                            ) {
                                 if (block.content.isEmpty() && isEditable) {
                                     Text(
                                         text = "متن بند یا شعر...",
