@@ -21,8 +21,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.*
-import androidx.compose.material.icons.outlined.*
+import androidx.compose.material.icons.rounded.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -137,7 +136,7 @@ fun NoteEditorScreen(
                     navigationIcon = {
                         IconButton(onClick = { viewModel.navigateToScreen("explorer") }) {
                             Icon(
-                                imageVector = if (isFarsi) Icons.Default.ArrowForward else Icons.Default.ArrowBack,
+                                imageVector = if (isFarsi) Icons.Rounded.ArrowForward else Icons.Rounded.ArrowBack,
                                 contentDescription = "Back"
                             )
                         }
@@ -155,7 +154,7 @@ fun NoteEditorScreen(
                             modifier = Modifier.testTag("edit_toggle_btn")
                         ) {
                             Icon(
-                                imageVector = if (isEditable) Icons.Default.Check else Icons.Default.Edit,
+                                imageVector = if (isEditable) Icons.Rounded.Check else Icons.Rounded.Edit,
                                 contentDescription = if (isEditable) "Done" else "Edit Note",
                                 tint = if (isEditable) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface
                             )
@@ -166,7 +165,7 @@ fun NoteEditorScreen(
                             onClick = { viewModel.isRawMarkdownPreview = !viewModel.isRawMarkdownPreview }
                         ) {
                             Icon(
-                                imageVector = if (viewModel.isRawMarkdownPreview) Icons.Default.Visibility else Icons.Default.Code,
+                                imageVector = if (viewModel.isRawMarkdownPreview) Icons.Rounded.Visibility else Icons.Rounded.Code,
                                 contentDescription = "Toggle Mode",
                                 tint = if (viewModel.isRawMarkdownPreview) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface
                             )
@@ -174,7 +173,7 @@ fun NoteEditorScreen(
 
                         // Share / Export menu
                         IconButton(onClick = { showInlineShareMenu = true }) {
-                            Icon(imageVector = Icons.Default.Share, contentDescription = "Export")
+                            Icon(imageVector = Icons.Rounded.Share, contentDescription = "Export")
                         }
                     },
                     colors = TopAppBarDefaults.topAppBarColors(
@@ -206,7 +205,7 @@ fun NoteEditorScreen(
                             modifier = Modifier.testTag("close_inline_share_btn")
                         ) {
                             Icon(
-                                imageVector = Icons.Default.Close,
+                                imageVector = Icons.Rounded.Close,
                                 contentDescription = "Close share menu",
                                 tint = MaterialTheme.colorScheme.onBackground,
                                 modifier = Modifier.size(24.dp)
@@ -373,7 +372,7 @@ fun NoteEditorScreen(
                             clipboard.setText(AnnotatedString(markdownCode))
                             Toast.makeText(context, Translations.get("copied_to_clipboard", isFarsi), Toast.LENGTH_SHORT).show()
                         }) {
-                            Icon(Icons.Default.ContentCopy, contentDescription = "Copy Markdown Content")
+                            Icon(Icons.Rounded.ContentCopy, contentDescription = "Copy Markdown Content")
                         }
                     }
                     Spacer(modifier = Modifier.height(12.dp))
@@ -446,7 +445,7 @@ fun NoteEditorScreen(
                                                 horizontalArrangement = Arrangement.spacedBy(6.dp)
                                             ) {
                                                 Icon(
-                                                    imageVector = Icons.Default.LocalOffer,
+                                                    imageVector = Icons.Rounded.LocalOffer,
                                                     contentDescription = null,
                                                     tint = MaterialTheme.colorScheme.primary,
                                                     modifier = Modifier.size(16.dp)
@@ -503,7 +502,7 @@ fun NoteEditorScreen(
                                                             modifier = Modifier.size(24.dp)
                                                         ) {
                                                             Icon(
-                                                                imageVector = Icons.Default.Close,
+                                                                imageVector = Icons.Rounded.Close,
                                                                 contentDescription = "Remove tag",
                                                                 tint = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.7f),
                                                                 modifier = Modifier.size(12.dp)
@@ -607,7 +606,7 @@ fun NoteEditorScreen(
                                                             horizontalArrangement = Arrangement.spacedBy(4.dp)
                                                         ) {
                                                             Icon(
-                                                                imageVector = Icons.Default.Add,
+                                                                imageVector = Icons.Rounded.Add,
                                                                 contentDescription = "Add suggestion",
                                                                 tint = MaterialTheme.colorScheme.primary,
                                                                 modifier = Modifier.size(12.dp)
@@ -639,7 +638,7 @@ fun NoteEditorScreen(
                                         verticalAlignment = Alignment.CenterVertically
                                     ) {
                                         Icon(
-                                            imageVector = Icons.Default.LocalOffer,
+                                            imageVector = Icons.Rounded.LocalOffer,
                                             contentDescription = null,
                                             tint = MaterialTheme.colorScheme.primary.copy(alpha = 0.8f),
                                             modifier = Modifier.size(16.dp)
@@ -716,7 +715,7 @@ fun NoteEditorScreen(
                                         horizontalArrangement = Arrangement.Center,
                                         verticalAlignment = Alignment.CenterVertically
                                     ) {
-                                        Icon(imageVector = Icons.Default.Add, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                                        Icon(imageVector = Icons.Rounded.Add, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
                                         Spacer(modifier = Modifier.width(8.dp))
                                         Text(
                                             text = Translations.get("add_block", isFarsi),
@@ -775,7 +774,7 @@ fun NoteEditorScreen(
                                             Box {
                                                 TextButton(onClick = { showMorphMenu = true }) {
                                                     Text(activeBlock.type, fontSize = 11.sp, fontWeight = FontWeight.Bold)
-                                                    Icon(Icons.Default.ArrowDropDown, contentDescription = null, modifier = Modifier.size(16.dp))
+                                                    Icon(Icons.Rounded.ArrowDropDown, contentDescription = null, modifier = Modifier.size(16.dp))
                                                 }
                                                 DropdownMenu(expanded = showMorphMenu, onDismissRequest = { showMorphMenu = false }) {
                                                     listOf("PARAGRAPH", "H1", "H2", "H3", "BULLET_LIST", "NUMBER_LIST", "BLOCKQUOTE", "DIVIDER", "TABLE").forEach { t ->
@@ -801,7 +800,7 @@ fun NoteEditorScreen(
                                                 ),
                                                 modifier = Modifier.size(32.dp)
                                             ) {
-                                                Icon(Icons.Default.AlignHorizontalRight, contentDescription = null, modifier = Modifier.size(18.dp))
+                                                Icon(Icons.Rounded.AlignHorizontalRight, contentDescription = null, modifier = Modifier.size(18.dp))
                                             }
                                                 IconButton(onClick = { 
                                                     viewModel.updateBlock(activeBlockIndex, activeBlock.copy(isRtl = false))
@@ -812,7 +811,7 @@ fun NoteEditorScreen(
                                                 ),
                                                 modifier = Modifier.size(32.dp)
                                             ) {
-                                                Icon(Icons.Default.AlignHorizontalLeft, contentDescription = null, modifier = Modifier.size(18.dp))
+                                                Icon(Icons.Rounded.AlignHorizontalLeft, contentDescription = null, modifier = Modifier.size(18.dp))
                                                 }
                                                 IconButton(onClick = { 
                                                     viewModel.updateBlock(activeBlockIndex, activeBlock.copy(isRtl = null))
@@ -823,7 +822,7 @@ fun NoteEditorScreen(
                                                 ),
                                                 modifier = Modifier.size(32.dp)
                                             ) {
-                                                Icon(Icons.Default.Autorenew, contentDescription = null, modifier = Modifier.size(18.dp))
+                                                Icon(Icons.Rounded.Autorenew, contentDescription = null, modifier = Modifier.size(18.dp))
                                                 }
 
                                             VerticalDivider(modifier = Modifier.height(20.dp).padding(horizontal = 4.dp), color = MaterialTheme.colorScheme.outline)
@@ -840,7 +839,7 @@ fun NoteEditorScreen(
                                                     contentColor = if (activeBlock.alignment == "LEFT") MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant
                                                 )
                                             ) {
-                                                Icon(Icons.Default.FormatAlignLeft, contentDescription = "Left Align", modifier = Modifier.size(18.dp))
+                                                Icon(Icons.Rounded.FormatAlignLeft, contentDescription = "Left Align", modifier = Modifier.size(18.dp))
                                             }
                                             IconButton(
                                                 onClick = {
@@ -853,7 +852,7 @@ fun NoteEditorScreen(
                                                     contentColor = if (activeBlock.alignment == "CENTER") MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant
                                                 )
                                             ) {
-                                                Icon(Icons.Default.FormatAlignCenter, contentDescription = "Center Align", modifier = Modifier.size(18.dp))
+                                                Icon(Icons.Rounded.FormatAlignCenter, contentDescription = "Center Align", modifier = Modifier.size(18.dp))
                                             }
                                             IconButton(
                                                 onClick = {
@@ -866,7 +865,7 @@ fun NoteEditorScreen(
                                                     contentColor = if (activeBlock.alignment == "RIGHT") MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant
                                                 )
                                             ) {
-                                                Icon(Icons.Default.FormatAlignRight, contentDescription = "Right Align", modifier = Modifier.size(18.dp))
+                                                Icon(Icons.Rounded.FormatAlignRight, contentDescription = "Right Align", modifier = Modifier.size(18.dp))
                                             }
 
                                             VerticalDivider(modifier = Modifier.height(20.dp).padding(horizontal = 4.dp), color = MaterialTheme.colorScheme.outline)
@@ -881,7 +880,7 @@ fun NoteEditorScreen(
                                                     enabled = activeBlockIndex > 0
                                                 ) {
                                                     Icon(
-                                                        imageVector = Icons.Default.ArrowUpward, 
+                                                        imageVector = Icons.Rounded.ArrowUpward, 
                                                         contentDescription = null, 
                                                         modifier = Modifier.size(18.dp),
                                                         tint = if (activeBlockIndex > 0) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.38f)
@@ -897,7 +896,7 @@ fun NoteEditorScreen(
                                                     enabled = activeBlockIndex < viewModel.editorBlocks.lastIndex
                                                 ) {
                                                     Icon(
-                                                        imageVector = Icons.Default.ArrowDownward, 
+                                                        imageVector = Icons.Rounded.ArrowDownward, 
                                                         contentDescription = null, 
                                                         modifier = Modifier.size(18.dp),
                                                         tint = if (activeBlockIndex < viewModel.editorBlocks.lastIndex) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.38f)
@@ -908,7 +907,7 @@ fun NoteEditorScreen(
                                                     focusedBlockIndex = null
                                                     focusManager.clearFocus()
                                                 }) {
-                                                    Icon(Icons.Default.Delete, contentDescription = null, modifier = Modifier.size(18.dp), tint = MaterialTheme.colorScheme.error)
+                                                    Icon(Icons.Rounded.Delete, contentDescription = null, modifier = Modifier.size(18.dp), tint = MaterialTheme.colorScheme.error)
                                                 }
                                         }
 
@@ -979,7 +978,7 @@ fun NoteEditorScreen(
                                                     },
                                                     contentPadding = PaddingValues(horizontal = 6.dp, vertical = 2.dp)
                                                 ) {
-                                                    Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(14.dp))
+                                                    Icon(Icons.Rounded.Add, contentDescription = null, modifier = Modifier.size(14.dp))
                                                     Spacer(modifier = Modifier.width(4.dp))
                                                     Text(Translations.get("table_add_row", isFarsi), fontSize = 11.sp)
                                                 }
@@ -994,7 +993,7 @@ fun NoteEditorScreen(
                                                     },
                                                     contentPadding = PaddingValues(horizontal = 6.dp, vertical = 2.dp)
                                                 ) {
-                                                    Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(14.dp))
+                                                    Icon(Icons.Rounded.Add, contentDescription = null, modifier = Modifier.size(14.dp))
                                                     Spacer(modifier = Modifier.width(4.dp))
                                                     Text(Translations.get("table_add_col", isFarsi), fontSize = 11.sp)
                                                 }
@@ -1010,7 +1009,7 @@ fun NoteEditorScreen(
                                                     contentPadding = PaddingValues(horizontal = 6.dp, vertical = 2.dp),
                                                     colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error)
                                                 ) {
-                                                    Icon(Icons.Default.Delete, contentDescription = null, modifier = Modifier.size(14.dp))
+                                                    Icon(Icons.Rounded.Delete, contentDescription = null, modifier = Modifier.size(14.dp))
                                                     Spacer(modifier = Modifier.width(4.dp))
                                                     Text(Translations.get("table_del_row", isFarsi), fontSize = 11.sp)
                                                 }
@@ -1028,7 +1027,7 @@ fun NoteEditorScreen(
                                                     contentPadding = PaddingValues(horizontal = 6.dp, vertical = 2.dp),
                                                     colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error)
                                                 ) {
-                                                    Icon(Icons.Default.Delete, contentDescription = null, modifier = Modifier.size(14.dp))
+                                                    Icon(Icons.Rounded.Delete, contentDescription = null, modifier = Modifier.size(14.dp))
                                                     Spacer(modifier = Modifier.width(4.dp))
                                                     Text(Translations.get("table_del_col", isFarsi), fontSize = 11.sp)
                                                 }
@@ -1047,17 +1046,17 @@ fun NoteEditorScreen(
     // --- Block Type Selection Overlay Dialog ---
     if (showBlockSelectorMenu) {
         val blockTypes = listOf(
-            Triple("PARAGRAPH", Translations.get("paragraph", isFarsi), Icons.Default.Notes),
-            Triple("H1", Translations.get("h1", isFarsi), Icons.Default.TextIncrease),
-            Triple("H2", Translations.get("h2", isFarsi), Icons.Default.Title),
-            Triple("H3", Translations.get("h3", isFarsi), Icons.Default.Subtitles),
-            Triple("BULLET_LIST", Translations.get("bullet_list", isFarsi), Icons.Default.FormatListNumbered),
-            Triple("NUMBER_LIST", Translations.get("numbered_list", isFarsi), Icons.Default.FormatListBulleted),
-            Triple("BLOCKQUOTE", Translations.get("blockquote", isFarsi), Icons.Default.FormatQuote),
-            Triple("CODE", Translations.get("code_block", isFarsi), Icons.Default.Terminal),
-            Triple("TABLE", Translations.get("table", isFarsi), Icons.Default.TableChart),
-            Triple("IMAGE", Translations.get("image", isFarsi), Icons.Default.Image),
-            Triple("DIVIDER", Translations.get("divider", isFarsi), Icons.Default.LineStyle)
+            Triple("PARAGRAPH", Translations.get("paragraph", isFarsi), Icons.Rounded.Notes),
+            Triple("H1", Translations.get("h1", isFarsi), Icons.Rounded.TextIncrease),
+            Triple("H2", Translations.get("h2", isFarsi), Icons.Rounded.Title),
+            Triple("H3", Translations.get("h3", isFarsi), Icons.Rounded.Subtitles),
+            Triple("BULLET_LIST", Translations.get("bullet_list", isFarsi), Icons.Rounded.FormatListNumbered),
+            Triple("NUMBER_LIST", Translations.get("numbered_list", isFarsi), Icons.Rounded.FormatListBulleted),
+            Triple("BLOCKQUOTE", Translations.get("blockquote", isFarsi), Icons.Rounded.FormatQuote),
+            Triple("CODE", Translations.get("code_block", isFarsi), Icons.Rounded.Terminal),
+            Triple("TABLE", Translations.get("table", isFarsi), Icons.Rounded.TableChart),
+            Triple("IMAGE", Translations.get("image", isFarsi), Icons.Rounded.Image),
+            Triple("DIVIDER", Translations.get("divider", isFarsi), Icons.Rounded.LineStyle)
         )
 
         AlertDialog(
@@ -1119,7 +1118,7 @@ fun NoteEditorScreen(
                             showMarkdownExportDialog = false
                         }
                     ) {
-                        Icon(Icons.Default.InsertDriveFile, contentDescription = null)
+                        Icon(Icons.Rounded.InsertDriveFile, contentDescription = null)
                         Spacer(modifier = Modifier.width(12.dp))
                         Text(Translations.get("export_markdown", isFarsi))
                     }
@@ -1135,7 +1134,7 @@ fun NoteEditorScreen(
                             showMarkdownExportDialog = false
                         }
                     ) {
-                        Icon(Icons.Default.TextSnippet, contentDescription = null)
+                        Icon(Icons.Rounded.TextSnippet, contentDescription = null)
                         Spacer(modifier = Modifier.width(12.dp))
                         Text(Translations.get("export_plain", isFarsi))
                     }
@@ -1451,7 +1450,7 @@ fun BlockCard(
                                     contentAlignment = Alignment.Center
                                 ) {
                                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                        Icon(Icons.Default.CloudUpload, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                                        Icon(Icons.Rounded.CloudUpload, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
                                         Spacer(modifier = Modifier.height(8.dp))
                                         Text(Translations.get("select_image", isFarsi), fontSize = 13.sp, color = MaterialTheme.colorScheme.primary)
                                     }

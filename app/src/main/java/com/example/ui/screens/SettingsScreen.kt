@@ -15,14 +15,14 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.ArrowBack
-import androidx.compose.material.icons.filled.KeyboardArrowLeft
-import androidx.compose.material.icons.filled.KeyboardArrowRight
-import androidx.compose.material.icons.filled.Language
-import androidx.compose.material.icons.filled.Palette
-import androidx.compose.material.icons.filled.Restore
-import androidx.compose.material.icons.filled.Save
-import androidx.compose.material.icons.filled.SdCard
+import androidx.compose.material.icons.rounded.ArrowBack
+import androidx.compose.material.icons.rounded.KeyboardArrowLeft
+import androidx.compose.material.icons.rounded.KeyboardArrowRight
+import androidx.compose.material.icons.rounded.Language
+import androidx.compose.material.icons.rounded.Palette
+import androidx.compose.material.icons.rounded.Restore
+import androidx.compose.material.icons.rounded.Save
+import androidx.compose.material.icons.rounded.SdCard
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -113,7 +113,7 @@ fun SettingsScreen(
                 navigationIcon = {
                     IconButton(onClick = { viewModel.navigateToScreen("explorer") }) {
                         Icon(
-                            imageVector = if (isFarsi) Icons.Default.KeyboardArrowRight else Icons.Default.KeyboardArrowLeft,
+                            imageVector = if (isFarsi) Icons.Rounded.KeyboardArrowRight else Icons.Rounded.KeyboardArrowLeft,
                             contentDescription = "Back"
                         )
                     }
@@ -175,7 +175,7 @@ fun SettingsScreen(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Icon(
-                            imageVector = Icons.Default.Language,
+                            imageVector = Icons.Rounded.Language,
                             contentDescription = null,
                             tint = MaterialTheme.colorScheme.secondary
                         )
@@ -263,7 +263,7 @@ fun SettingsScreen(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(Icons.Default.Palette, contentDescription = null, tint = MaterialTheme.colorScheme.secondary)
+                        Icon(Icons.Rounded.Palette, contentDescription = null, tint = MaterialTheme.colorScheme.secondary)
                         Spacer(modifier = Modifier.width(12.dp))
                         Text(Translations.get("dark_mode", isFarsi))
                     }
@@ -297,7 +297,7 @@ fun SettingsScreen(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Icon(
-                            imageVector = Icons.Default.Language,
+                            imageVector = Icons.Rounded.Language,
                             contentDescription = null,
                             tint = MaterialTheme.colorScheme.secondary
                         )
@@ -418,7 +418,7 @@ fun SettingsScreen(
                             }
                         }
                     ) {
-                        Icon(Icons.Default.Save, contentDescription = null)
+                        Icon(Icons.Rounded.Save, contentDescription = null)
                         Spacer(modifier = Modifier.width(12.dp))
                         Text(Translations.get("export_backup", isFarsi))
                     }
@@ -429,7 +429,7 @@ fun SettingsScreen(
                             zipRestoreLauncher.launch("application/zip")
                         }
                     ) {
-                        Icon(Icons.Default.Restore, contentDescription = null)
+                        Icon(Icons.Rounded.Restore, contentDescription = null)
                         Spacer(modifier = Modifier.width(12.dp))
                         Text(Translations.get("import_backup", isFarsi))
                     }
@@ -440,7 +440,7 @@ fun SettingsScreen(
                             oldVersionRestoreLauncher.launch("application/zip")
                         }
                     ) {
-                        Icon(Icons.Default.Restore, contentDescription = null)
+                        Icon(Icons.Rounded.Restore, contentDescription = null)
                         Spacer(modifier = Modifier.width(12.dp))
                         Text(Translations.get("import_old_version", isFarsi))
                     }
@@ -459,7 +459,7 @@ fun SettingsScreen(
                             .padding(12.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Icon(Icons.Default.SdCard, contentDescription = null, tint = MaterialTheme.colorScheme.onSecondaryContainer)
+                        Icon(Icons.Rounded.SdCard, contentDescription = null, tint = MaterialTheme.colorScheme.onSecondaryContainer)
                         Spacer(modifier = Modifier.width(12.dp))
                         Text(
                             text = viewModel.backupStatusMessage,

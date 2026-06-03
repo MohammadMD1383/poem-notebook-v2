@@ -19,8 +19,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.*
-import androidx.compose.material.icons.outlined.*
+import androidx.compose.material.icons.rounded.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -88,7 +87,7 @@ fun ExplorerScreen(
                         modifier = Modifier.testTag("search_button")
                     ) {
                         Icon(
-                            imageVector = Icons.Default.Search,
+                            imageVector = Icons.Rounded.Search,
                             contentDescription = "Search"
                         )
                     }
@@ -97,7 +96,7 @@ fun ExplorerScreen(
                         modifier = Modifier.testTag("settings_button")
                     ) {
                         Icon(
-                            imageVector = Icons.Default.Settings,
+                            imageVector = Icons.Rounded.Settings,
                             contentDescription = "Settings"
                         )
                     }
@@ -146,7 +145,7 @@ fun ExplorerScreen(
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Icon(
-                                    imageVector = Icons.Default.Email,
+                                    imageVector = Icons.Rounded.Email,
                                     contentDescription = "Document",
                                     tint = Color(0xFF3C3E52),
                                     modifier = Modifier.size(20.dp)
@@ -184,7 +183,7 @@ fun ExplorerScreen(
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Icon(
-                                    imageVector = Icons.Default.Folder,
+                                    imageVector = Icons.Rounded.Folder,
                                     contentDescription = "Folder",
                                     tint = Color(0xFF3C3E52),
                                     modifier = Modifier.size(20.dp)
@@ -221,7 +220,7 @@ fun ExplorerScreen(
                         .testTag("fab_menu_trigger")
                 ) {
                     Icon(
-                        imageVector = Icons.Default.Add,
+                        imageVector = Icons.Rounded.Add,
                         contentDescription = "Menu Toggle",
                         modifier = Modifier
                             .size(24.dp)
@@ -264,7 +263,7 @@ fun ExplorerScreen(
                         verticalArrangement = Arrangement.Center
                     ) {
                         Icon(
-                            imageVector = Icons.Outlined.FlutterDash, // beautiful artistic bird/poem icon fallback
+                            imageVector = Icons.Rounded.FlutterDash, // beautiful artistic bird/poem icon fallback
                             contentDescription = null,
                             tint = MaterialTheme.colorScheme.primary.copy(alpha = 0.4f),
                             modifier = Modifier.size(72.dp)
@@ -433,7 +432,7 @@ fun ExplorerScreen(
                             showRenameFolderDialog = true
                         }
                     ) {
-                        Icon(Icons.Default.Edit, contentDescription = null)
+                        Icon(Icons.Rounded.Edit, contentDescription = null)
                         Spacer(modifier = Modifier.width(8.dp))
                         Text(Translations.get("rename", isFarsi))
                     }
@@ -445,7 +444,7 @@ fun ExplorerScreen(
                             showDeleteFolderConfirmDialog = true
                         }
                     ) {
-                        Icon(Icons.Default.Delete, contentDescription = null)
+                        Icon(Icons.Rounded.Delete, contentDescription = null)
                         Spacer(modifier = Modifier.width(8.dp))
                         Text(Translations.get("delete", isFarsi))
                     }
@@ -557,7 +556,7 @@ fun ExplorerScreen(
                             viewModel.openNoteForEditing(note.id)
                         }
                     ) {
-                        Icon(Icons.Default.Edit, contentDescription = null)
+                        Icon(Icons.Rounded.Edit, contentDescription = null)
                         Spacer(modifier = Modifier.width(8.dp))
                         Text(Translations.get("edit_note", isFarsi))
                     }
@@ -568,7 +567,7 @@ fun ExplorerScreen(
                             showRenameNoteDialog = true
                         }
                     ) {
-                        Icon(Icons.Default.DriveFileRenameOutline, contentDescription = null)
+                        Icon(Icons.Rounded.DriveFileRenameOutline, contentDescription = null)
                         Spacer(modifier = Modifier.width(8.dp))
                         Text(Translations.get("rename", isFarsi))
                     }
@@ -579,7 +578,7 @@ fun ExplorerScreen(
                             showNoteActionsMenu = false
                         }
                     ) {
-                        Icon(Icons.Default.ContentCopy, contentDescription = null)
+                        Icon(Icons.Rounded.ContentCopy, contentDescription = null)
                         Spacer(modifier = Modifier.width(8.dp))
                         Text(Translations.get("duplicate", isFarsi))
                     }
@@ -590,7 +589,7 @@ fun ExplorerScreen(
                             showMoveNoteDialog = true
                         }
                     ) {
-                        Icon(Icons.Default.DriveFileMove, contentDescription = null)
+                        Icon(Icons.Rounded.DriveFileMove, contentDescription = null)
                         Spacer(modifier = Modifier.width(8.dp))
                         Text(Translations.get("move", isFarsi))
                     }
@@ -602,7 +601,7 @@ fun ExplorerScreen(
                             showNoteActionsMenu = false
                         }
                     ) {
-                        Icon(Icons.Default.Delete, contentDescription = null)
+                        Icon(Icons.Rounded.Delete, contentDescription = null)
                         Spacer(modifier = Modifier.width(8.dp))
                         Text(Translations.get("delete", isFarsi))
                     }
@@ -734,7 +733,7 @@ fun ExplorerScreen(
                                 modifier = Modifier.size(36.dp)
                             ) {
                                 Icon(
-                                    imageVector = Icons.Default.ArrowUpward,
+                                    imageVector = Icons.Rounded.ArrowUpward,
                                     contentDescription = Translations.get("go_up", isFarsi),
                                     tint = if (dialogCurrentFolderId != null) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.3f),
                                     modifier = Modifier.size(20.dp)
@@ -800,7 +799,7 @@ fun ExplorerScreen(
                                 modifier = Modifier.size(36.dp)
                             ) {
                                 Icon(
-                                    imageVector = if (showInlineCreateField) Icons.Default.Close else Icons.Default.CreateNewFolder,
+                                    imageVector = if (showInlineCreateField) Icons.Rounded.Close else Icons.Rounded.CreateNewFolder,
                                     contentDescription = "New folder",
                                     tint = MaterialTheme.colorScheme.primary,
                                     modifier = Modifier.size(20.dp)
@@ -867,7 +866,7 @@ fun ExplorerScreen(
                                 verticalArrangement = Arrangement.Center
                             ) {
                                 Icon(
-                                    imageVector = Icons.Default.FolderOpen,
+                                    imageVector = Icons.Rounded.FolderOpen,
                                     contentDescription = null,
                                     tint = MaterialTheme.colorScheme.primary.copy(alpha = 0.4f),
                                     modifier = Modifier.size(48.dp)
@@ -910,7 +909,7 @@ fun ExplorerScreen(
                                         verticalAlignment = Alignment.CenterVertically
                                     ) {
                                         Icon(
-                                            imageVector = Icons.Default.Folder,
+                                            imageVector = Icons.Rounded.Folder,
                                             contentDescription = null,
                                             tint = if (isItsOriginalFolder) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.primary,
                                             modifier = Modifier.size(24.dp)
@@ -938,7 +937,7 @@ fun ExplorerScreen(
                                         }
 
                                         Icon(
-                                            imageVector = Icons.Default.ChevronRight,
+                                            imageVector = Icons.Rounded.ChevronRight,
                                             contentDescription = "Open",
                                             tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
                                             modifier = Modifier.size(20.dp)
@@ -1018,7 +1017,7 @@ fun Breadcrumbs(
             onClick = { viewModel.navigateToBreadcrumbIndex(-1) },
             contentPadding = PaddingValues(horizontal = 4.dp, vertical = 2.dp)
         ) {
-            Icon(Icons.Default.Home, contentDescription = "Home", modifier = Modifier.size(16.dp))
+            Icon(Icons.Rounded.Home, contentDescription = "Home", modifier = Modifier.size(16.dp))
             Spacer(modifier = Modifier.width(4.dp))
             Text(
                 text = Translations.get("breadcrumb_home", isFarsi),
@@ -1029,7 +1028,7 @@ fun Breadcrumbs(
 
         stack.forEachIndexed { index, folder ->
             Icon(
-                imageVector = if (isFarsi) Icons.Default.KeyboardArrowLeft else Icons.Default.KeyboardArrowRight,
+                imageVector = if (isFarsi) Icons.Rounded.KeyboardArrowLeft else Icons.Rounded.KeyboardArrowRight,
                 contentDescription = null,
                 tint = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.5f),
                 modifier = Modifier
@@ -1107,7 +1106,7 @@ fun FolderCard(
         ) {
             if (!isFarsi) {
                 Icon(
-                    imageVector = Icons.Default.Folder,
+                    imageVector = Icons.Rounded.Folder,
                     contentDescription = null,
                     tint = MaterialTheme.colorScheme.primary,
                     modifier = Modifier.size(32.dp)
@@ -1133,7 +1132,7 @@ fun FolderCard(
             if (isFarsi) {
                 Spacer(modifier = Modifier.width(16.dp))
                 Icon(
-                    imageVector = Icons.Default.Folder,
+                    imageVector = Icons.Rounded.Folder,
                     contentDescription = null,
                     tint = MaterialTheme.colorScheme.primary,
                     modifier = Modifier.size(32.dp)
@@ -1203,7 +1202,7 @@ fun NoteCard(
             ) {
                 if (!isFarsi) {
                     Icon(
-                        imageVector = Icons.Outlined.Book,
+                        imageVector = Icons.Rounded.Book,
                         contentDescription = null,
                         tint = MaterialTheme.colorScheme.secondary,
                         modifier = Modifier.size(24.dp)
@@ -1226,7 +1225,7 @@ fun NoteCard(
                 if (isFarsi) {
                     Spacer(modifier = Modifier.width(12.dp))
                     Icon(
-                        imageVector = Icons.Outlined.Book,
+                        imageVector = Icons.Rounded.Book,
                         contentDescription = null,
                         tint = MaterialTheme.colorScheme.secondary,
                         modifier = Modifier.size(24.dp)

@@ -11,7 +11,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.*
+import androidx.compose.material.icons.rounded.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -77,14 +77,14 @@ fun SearchScreen(
                         onValueChange = { query = it },
                         placeholder = { Text(Translations.get("search_hint", isFarsi), fontSize = 14.sp) },
                         singleLine = true,
-                        leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
+                        leadingIcon = { Icon(Icons.Rounded.Search, contentDescription = null) },
                         trailingIcon = {
                             IconButton(
                                 onClick = { viewModel.isRegexSearch = !viewModel.isRegexSearch },
                                 modifier = Modifier.testTag("regex_toggle_button")
                             ) {
                                 Icon(
-                                    imageVector = Icons.Default.Terminal,
+                                    imageVector = Icons.Rounded.Terminal,
                                     contentDescription = "Toggle Regex Search",
                                     tint = if (viewModel.isRegexSearch) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f),
                                     modifier = Modifier.size(20.dp)
@@ -105,7 +105,7 @@ fun SearchScreen(
                 navigationIcon = {
                     IconButton(onClick = { viewModel.navigateToScreen("explorer") }) {
                         Icon(
-                            imageVector = if (isFarsi) Icons.Default.KeyboardArrowRight else Icons.Default.KeyboardArrowLeft,
+                            imageVector = if (isFarsi) Icons.Rounded.KeyboardArrowRight else Icons.Rounded.KeyboardArrowLeft,
                             contentDescription = "Back"
                         )
                     }
@@ -196,7 +196,7 @@ fun SearchScreen(
                             val folderLabel = currentFolderObj?.name ?: Translations.get("root_folder", isFarsi)
                             Text("${Translations.get("filter_by_folder", isFarsi)} : $folderLabel", fontSize = 11.sp)
                         },
-                        leadingIcon = { Icon(Icons.Default.Folder, contentDescription = null, modifier = Modifier.size(14.dp)) },
+                        leadingIcon = { Icon(Icons.Rounded.Folder, contentDescription = null, modifier = Modifier.size(14.dp)) },
                         modifier = Modifier.padding(horizontal = 2.dp)
                     )
 
@@ -211,7 +211,7 @@ fun SearchScreen(
                                 } else "#${viewModel.searchTagFilter}"
                                 Text("${Translations.get("filter_by_tag", isFarsi)} : $tagLabel", fontSize = 11.sp)
                             },
-                            leadingIcon = { Icon(Icons.Default.LocalOffer, contentDescription = null, modifier = Modifier.size(14.dp)) },
+                            leadingIcon = { Icon(Icons.Rounded.LocalOffer, contentDescription = null, modifier = Modifier.size(14.dp)) },
                             modifier = Modifier.padding(horizontal = 2.dp)
                         )
 
@@ -244,7 +244,7 @@ fun SearchScreen(
                                 val typeLabel = if (viewModel.searchTypeFilter.isBlank()) "ALL" else viewModel.searchTypeFilter
                                 Text("${Translations.get("filter_by_type", isFarsi)} : $typeLabel", fontSize = 11.sp)
                             },
-                            leadingIcon = { Icon(Icons.Default.FilterList, contentDescription = null, modifier = Modifier.size(14.dp)) },
+                            leadingIcon = { Icon(Icons.Rounded.FilterList, contentDescription = null, modifier = Modifier.size(14.dp)) },
                             modifier = Modifier.padding(horizontal = 2.dp)
                         )
 
@@ -280,7 +280,7 @@ fun SearchScreen(
             if (viewModel.searchResults.isEmpty()) {
                 Box(modifier = Modifier.fillMaxSize().weight(1f), contentAlignment = Alignment.Center) {
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        Icon(imageVector = Icons.Default.Info, contentDescription = null, tint = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.3f), modifier = Modifier.size(48.dp))
+                        Icon(imageVector = Icons.Rounded.Info, contentDescription = null, tint = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.3f), modifier = Modifier.size(48.dp))
                         Spacer(modifier = Modifier.height(12.dp))
                         Text(Translations.get("no_results", isFarsi), color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.5f))
                     }
@@ -353,7 +353,7 @@ fun SearchScreen(
                                         AssistChip(
                                             onClick = {},
                                             label = { Text(item.parentFolderName, fontSize = 11.sp, fontWeight = FontWeight.Bold) },
-                                            leadingIcon = { Icon(Icons.Default.Folder, contentDescription = null, modifier = Modifier.size(12.dp)) },
+                                            leadingIcon = { Icon(Icons.Rounded.Folder, contentDescription = null, modifier = Modifier.size(12.dp)) },
                                             modifier = Modifier.height(24.dp)
                                         )
                                     }
@@ -480,7 +480,7 @@ fun SearchScreen(
                                 modifier = Modifier.size(36.dp)
                             ) {
                                 Icon(
-                                    imageVector = Icons.Default.ArrowUpward,
+                                    imageVector = Icons.Rounded.ArrowUpward,
                                     contentDescription = Translations.get("go_up", isFarsi),
                                     tint = if (dialogCurrentFolderId != null) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.3f),
                                     modifier = Modifier.size(20.dp)
@@ -554,7 +554,7 @@ fun SearchScreen(
                                 verticalArrangement = Arrangement.Center
                             ) {
                                 Icon(
-                                    imageVector = Icons.Default.FolderOpen,
+                                    imageVector = Icons.Rounded.FolderOpen,
                                     contentDescription = null,
                                     tint = MaterialTheme.colorScheme.primary.copy(alpha = 0.4f),
                                     modifier = Modifier.size(40.dp)
@@ -584,7 +584,7 @@ fun SearchScreen(
                                         verticalAlignment = Alignment.CenterVertically
                                     ) {
                                         Icon(
-                                            imageVector = Icons.Default.Folder,
+                                            imageVector = Icons.Rounded.Folder,
                                             contentDescription = null,
                                             tint = MaterialTheme.colorScheme.primary,
                                             modifier = Modifier.size(20.dp)
@@ -603,7 +603,7 @@ fun SearchScreen(
                                         )
 
                                         Icon(
-                                            imageVector = Icons.Default.ChevronRight,
+                                            imageVector = Icons.Rounded.ChevronRight,
                                             contentDescription = "Open",
                                             tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
                                             modifier = Modifier.size(16.dp)
