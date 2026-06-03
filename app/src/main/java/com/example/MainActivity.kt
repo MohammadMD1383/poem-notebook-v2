@@ -54,16 +54,45 @@ class MainActivity : ComponentActivity() {
                 // RTL / LTR layout mirroring provider
                 val layoutDirection = if (viewModel.isFarsi) LayoutDirection.Rtl else LayoutDirection.Ltr
                 CompositionLocalProvider(LocalLayoutDirection provides layoutDirection) {
+                    val isRtl = layoutDirection == LayoutDirection.Rtl
+
                     androidx.compose.foundation.layout.Box(modifier = Modifier.fillMaxSize()) {
                         AnimatedContent(
                             targetState = viewModel.activeScreen,
                             transitionSpec = {
-                                if (targetState == "editor" || targetState == "settings" || targetState == "search") {
-                                    (slideInHorizontally(animationSpec = tween(300)) { it } + fadeIn(animationSpec = tween(220)))
-                                        .togetherWith(slideOutHorizontally(animationSpec = tween(300)) { -it } + fadeOut(animationSpec = tween(220)))
-                                } else {
-                                    (slideInHorizontally(animationSpec = tween(300)) { -it } + fadeIn(animationSpec = tween(220)))
-                                        .togetherWith(slideOutHorizontally(animationSpec = tween(300)) { it } + fadeOut(animationSpec = tween(220)))
+                                when {
+                                    targetState == "settings" -> {
+                                        // Settings slides in from LD end; current screen fades out
+                                        val slideInOffset = if (isRtl) -1f else 1f
+                                        (slideInHorizontally(animationSpec = tween(350)) { (it * slideInOffset).toInt() } +
+                                                fadeIn(animationSpec = tween(250)))
+                                            .togetherWith(fadeOut(animationSpec = tween(250)))
+                                    }
+                                    initialState == "settings" -> {
+                                        // Current screen fades in; settings slides out to LD end
+                                        val slideOutOffset = if (isRtl) -1f else 1f
+                                        (fadeIn(animationSpec = tween(250)))
+                                            .togetherWith(
+                                                slideOutHorizontally(animationSpec = tween(350)) { (it * slideOutOffset).toInt() } +
+                                                        fadeOut(animationSpec = tween(250))
+                                            )
+                                    }
+                                    targetState == "editor" || targetState == "search" -> {
+                                        (slideInHorizontally(animationSpec = tween(300)) { it } +
+                                                fadeIn(animationSpec = tween(220)))
+                                            .togetherWith(
+                                                slideOutHorizontally(animationSpec = tween(300)) { -it } +
+                                                        fadeOut(animationSpec = tween(220))
+                                            )
+                                    }
+                                    else -> {
+                                        (slideInHorizontally(animationSpec = tween(300)) { -it } +
+                                                fadeIn(animationSpec = tween(220)))
+                                            .togetherWith(
+                                                slideOutHorizontally(animationSpec = tween(300)) { it } +
+                                                        fadeOut(animationSpec = tween(220))
+                                            )
+                                    }
                                 }
                             },
                             label = "screen_trans"

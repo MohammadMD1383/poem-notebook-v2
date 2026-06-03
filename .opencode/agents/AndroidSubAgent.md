@@ -1,5 +1,6 @@
 ---
 mode: subagent
+description: this agent can be used to delegate android related tasks
 temperature: 0.2
 ---
 
