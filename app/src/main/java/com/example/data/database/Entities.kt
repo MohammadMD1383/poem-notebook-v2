@@ -30,5 +30,6 @@ data class BlockEntity(
     val content: String, // String content (or serialized JSON for table)
     val orderIndex: Int,
     val isRtl: Boolean? = null, // null = auto, true = manual RTL, false = manual LTR
-    val meta: String? = null // For code language, image caption, table rows/cols
+    val meta: String? = null, // For code language, image caption, table rows/cols
+    val alignment: String? = null // For LEFT, CENTER, RIGHT alignment override
 )

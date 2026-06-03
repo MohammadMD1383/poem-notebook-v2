@@ -764,8 +764,10 @@ fun NoteEditorScreen(
                                         verticalArrangement = Arrangement.spacedBy(4.dp)
                                     ) {
                                         Row(
-                                            modifier = Modifier.fillMaxWidth(),
-                                            horizontalArrangement = Arrangement.SpaceBetween,
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .horizontalScroll(rememberScrollState()),
+                                            horizontalArrangement = Arrangement.spacedBy(4.dp),
                                             verticalAlignment = Alignment.CenterVertically
                                         ) {
                                             // Block type morph dropdown selector
@@ -788,29 +790,86 @@ fun NoteEditorScreen(
                                                 }
                                             }
 
-                                            // Move Up, Down, Delete, and Direction actions
-                                            Row(
-                                                verticalAlignment = Alignment.CenterVertically,
-                                                horizontalArrangement = Arrangement.spacedBy(2.dp)
-                                            ) {
-                                                // RTL direction override
-                                                IconButton(onClick = { 
+                                            // RTL direction override
+                                            IconButton(
+                                                onClick = { 
                                                     viewModel.updateBlock(activeBlockIndex, activeBlock.copy(isRtl = true))
-                                                }) {
-                                                    Icon(Icons.Default.AlignHorizontalRight, contentDescription = null, modifier = Modifier.size(18.dp))
-                                                }
+                                                },
+                                                colors = IconButtonDefaults.iconButtonColors(
+                                                    containerColor = if (activeBlock.isRtl == true) MaterialTheme.colorScheme.primaryContainer else Color.Transparent,
+                                                    contentColor = if (activeBlock.isRtl == true) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant
+                                                ),
+                                                modifier = Modifier.size(32.dp)
+                                            ) {
+                                                Icon(Icons.Default.AlignHorizontalRight, contentDescription = null, modifier = Modifier.size(18.dp))
+                                            }
                                                 IconButton(onClick = { 
                                                     viewModel.updateBlock(activeBlockIndex, activeBlock.copy(isRtl = false))
-                                                }) {
-                                                    Icon(Icons.Default.AlignHorizontalLeft, contentDescription = null, modifier = Modifier.size(18.dp))
+                                                },
+                                                colors = IconButtonDefaults.iconButtonColors(
+                                                    containerColor = if (activeBlock.isRtl == false) MaterialTheme.colorScheme.primaryContainer else Color.Transparent,
+                                                    contentColor = if (activeBlock.isRtl == false) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant
+                                                ),
+                                                modifier = Modifier.size(32.dp)
+                                            ) {
+                                                Icon(Icons.Default.AlignHorizontalLeft, contentDescription = null, modifier = Modifier.size(18.dp))
                                                 }
                                                 IconButton(onClick = { 
                                                     viewModel.updateBlock(activeBlockIndex, activeBlock.copy(isRtl = null))
-                                                }) {
-                                                    Icon(Icons.Default.Autorenew, contentDescription = null, modifier = Modifier.size(18.dp))
+                                                },
+                                                colors = IconButtonDefaults.iconButtonColors(
+                                                    containerColor = if (activeBlock.isRtl == null) MaterialTheme.colorScheme.primaryContainer else Color.Transparent,
+                                                    contentColor = if (activeBlock.isRtl == null) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant
+                                                ),
+                                                modifier = Modifier.size(32.dp)
+                                            ) {
+                                                Icon(Icons.Default.Autorenew, contentDescription = null, modifier = Modifier.size(18.dp))
                                                 }
 
-                                                VerticalDivider(modifier = Modifier.height(20.dp).padding(horizontal = 4.dp), color = MaterialTheme.colorScheme.outline)
+                                            VerticalDivider(modifier = Modifier.height(20.dp).padding(horizontal = 4.dp), color = MaterialTheme.colorScheme.outline)
+
+                                            // Alignment overrides: Left, Center, Right aligned
+                                            IconButton(
+                                                onClick = {
+                                                    val nextAlign = if (activeBlock.alignment == "LEFT") null else "LEFT"
+                                                    viewModel.updateBlock(activeBlockIndex, activeBlock.copy(alignment = nextAlign))
+                                                },
+                                                modifier = Modifier.size(32.dp),
+                                                colors = IconButtonDefaults.iconButtonColors(
+                                                    containerColor = if (activeBlock.alignment == "LEFT") MaterialTheme.colorScheme.primaryContainer else Color.Transparent,
+                                                    contentColor = if (activeBlock.alignment == "LEFT") MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant
+                                                )
+                                            ) {
+                                                Icon(Icons.Default.FormatAlignLeft, contentDescription = "Left Align", modifier = Modifier.size(18.dp))
+                                            }
+                                            IconButton(
+                                                onClick = {
+                                                    val nextAlign = if (activeBlock.alignment == "CENTER") null else "CENTER"
+                                                    viewModel.updateBlock(activeBlockIndex, activeBlock.copy(alignment = nextAlign))
+                                                },
+                                                modifier = Modifier.size(32.dp),
+                                                colors = IconButtonDefaults.iconButtonColors(
+                                                    containerColor = if (activeBlock.alignment == "CENTER") MaterialTheme.colorScheme.primaryContainer else Color.Transparent,
+                                                    contentColor = if (activeBlock.alignment == "CENTER") MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant
+                                                )
+                                            ) {
+                                                Icon(Icons.Default.FormatAlignCenter, contentDescription = "Center Align", modifier = Modifier.size(18.dp))
+                                            }
+                                            IconButton(
+                                                onClick = {
+                                                    val nextAlign = if (activeBlock.alignment == "RIGHT") null else "RIGHT"
+                                                    viewModel.updateBlock(activeBlockIndex, activeBlock.copy(alignment = nextAlign))
+                                                },
+                                                modifier = Modifier.size(32.dp),
+                                                colors = IconButtonDefaults.iconButtonColors(
+                                                    containerColor = if (activeBlock.alignment == "RIGHT") MaterialTheme.colorScheme.primaryContainer else Color.Transparent,
+                                                    contentColor = if (activeBlock.alignment == "RIGHT") MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant
+                                                )
+                                            ) {
+                                                Icon(Icons.Default.FormatAlignRight, contentDescription = "Right Align", modifier = Modifier.size(18.dp))
+                                            }
+
+                                            VerticalDivider(modifier = Modifier.height(20.dp).padding(horizontal = 4.dp), color = MaterialTheme.colorScheme.outline)
 
                                                 IconButton(
                                                     onClick = { 
@@ -851,7 +910,6 @@ fun NoteEditorScreen(
                                                 }) {
                                                     Icon(Icons.Default.Delete, contentDescription = null, modifier = Modifier.size(18.dp), tint = MaterialTheme.colorScheme.error)
                                                 }
-                                            }
                                         }
 
                                         if (activeBlock.type == "TABLE") {
@@ -1114,6 +1172,12 @@ fun BlockCard(
         }
     }
     val defaultAlignment = if (blockIsRtl) TextAlign.Right else TextAlign.Left
+    val blockAlignment = when (block.alignment) {
+        "LEFT" -> TextAlign.Left
+        "CENTER" -> TextAlign.Center
+        "RIGHT" -> TextAlign.Right
+        else -> defaultAlignment
+    }
 
     Card(
         modifier = Modifier
@@ -1144,7 +1208,7 @@ fun BlockCard(
                         textStyle = MaterialTheme.typography.headlineLarge.copy(
                             fontWeight = FontWeight.Bold,
                             color = MaterialTheme.colorScheme.onBackground,
-                            textAlign = defaultAlignment,
+                            textAlign = blockAlignment,
                             letterSpacing = 0.sp
                         )
                     )
@@ -1158,7 +1222,7 @@ fun BlockCard(
                         textStyle = MaterialTheme.typography.headlineMedium.copy(
                             fontWeight = FontWeight.Bold,
                             color = MaterialTheme.colorScheme.onBackground,
-                            textAlign = defaultAlignment,
+                            textAlign = blockAlignment,
                             letterSpacing = 0.sp
                         )
                     )
@@ -1172,7 +1236,7 @@ fun BlockCard(
                         textStyle = MaterialTheme.typography.titleLarge.copy(
                             fontWeight = FontWeight.Bold,
                             color = MaterialTheme.colorScheme.onBackground,
-                            textAlign = defaultAlignment,
+                            textAlign = blockAlignment,
                             letterSpacing = 0.sp
                         )
                     )
@@ -1186,7 +1250,7 @@ fun BlockCard(
                         modifier = Modifier.fillMaxWidth().onFocusChanged { if (isEditable && it.isFocused) onFocus() },
                         textStyle = MaterialTheme.typography.bodyLarge.copy(
                             color = MaterialTheme.colorScheme.onBackground,
-                            textAlign = defaultAlignment,
+                            textAlign = blockAlignment,
                             letterSpacing = 0.sp
                         ),
                         visualTransformation = BulletListVisualTransformation(bulletColor = primaryColor, isRtl = blockIsRtl)
@@ -1201,7 +1265,7 @@ fun BlockCard(
                         modifier = Modifier.fillMaxWidth().onFocusChanged { if (isEditable && it.isFocused) onFocus() },
                         textStyle = MaterialTheme.typography.bodyLarge.copy(
                             color = MaterialTheme.colorScheme.onBackground,
-                            textAlign = defaultAlignment,
+                            textAlign = blockAlignment,
                             letterSpacing = 0.sp
                         ),
                         visualTransformation = NumberListVisualTransformation(startNumStr = block.meta ?: "1", numberColor = primaryColor, isRtl = blockIsRtl)
@@ -1249,7 +1313,7 @@ fun BlockCard(
                             textStyle = MaterialTheme.typography.bodyLarge.copy(
                                 fontStyle = FontStyle.Italic,
                                 color = MaterialTheme.colorScheme.onBackground,
-                                textAlign = defaultAlignment,
+                                textAlign = blockAlignment,
                                 letterSpacing = 0.5.sp
                             )
                         )
@@ -1404,7 +1468,7 @@ fun BlockCard(
                                 modifier = Modifier.fillMaxWidth().onFocusChanged { if (isEditable && it.isFocused) onFocus() },
                                 textStyle = MaterialTheme.typography.bodySmall.copy(
                                     color = MaterialTheme.colorScheme.onBackground,
-                                    textAlign = defaultAlignment,
+                                    textAlign = blockAlignment,
                                     letterSpacing = 0.sp
                                 ),
                                 decorationBox = { innerTextField ->
@@ -1414,7 +1478,7 @@ fun BlockCard(
                                                 text = Translations.get("image_caption", isFarsi),
                                                 style = MaterialTheme.typography.bodySmall,
                                                 color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.4f),
-                                                textAlign = defaultAlignment,
+                                                textAlign = blockAlignment,
                                                 modifier = Modifier.fillMaxWidth()
                                             )
                                         }
@@ -1433,7 +1497,7 @@ fun BlockCard(
                         modifier = Modifier.fillMaxWidth().testTag("block_input_paragraph").onFocusChanged { if (isEditable && it.isFocused) onFocus() },
                         textStyle = MaterialTheme.typography.bodyLarge.copy(
                             color = MaterialTheme.colorScheme.onBackground,
-                            textAlign = defaultAlignment,
+                            textAlign = blockAlignment,
                             letterSpacing = 0.sp
                         ),
                         decorationBox = { innerTextField ->
@@ -1443,7 +1507,7 @@ fun BlockCard(
                                         text = "متن بند یا شعر...",
                                         style = MaterialTheme.typography.bodyLarge,
                                         color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.3f),
-                                        textAlign = defaultAlignment,
+                                        textAlign = blockAlignment,
                                         modifier = Modifier.fillMaxWidth()
                                     )
                                 }
