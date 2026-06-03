@@ -275,6 +275,94 @@ fun SettingsScreen(
                 }
             }
 
+            // Section 2.5: Date Format Selection
+            Text(
+                text = if (isFarsi) "فرمت تاریخ" else "Date Format",
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.primary
+            )
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+            ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(14.dp)
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Language,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.secondary
+                        )
+                        Spacer(modifier = Modifier.width(12.dp))
+                        val currentActiveFormatText = if (isFarsi) {
+                            "فرمت فعال: " + when (viewModel.dateFormatSetting) {
+                                "persian" -> "شمسی (ایرانی)"
+                                else -> "میلادی (انگلیسی)"
+                            }
+                        } else {
+                            "Active Format: " + when (viewModel.dateFormatSetting) {
+                                "persian" -> "Georgian (Persian-Hijri)"
+                                else -> "Christ (English)"
+                            }
+                        }
+                        Text(
+                            text = currentActiveFormatText,
+                            style = MaterialTheme.typography.bodyMedium,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                    }
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        val options = listOf(
+                            Triple("persian", "Georgian (Persian-Hijri)", "شمسی (ایرانی)"),
+                            Triple("gregorian", "Christ (English)", "میلادی (انگلیسی)")
+                        )
+
+                        options.forEach { (optionCode, englishLabel, farsiLabel) ->
+                            val isSelected = viewModel.dateFormatSetting == optionCode
+                            val label = if (isFarsi) farsiLabel else englishLabel
+                            val containerColor = if (isSelected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.3f)
+                            val contentColor = if (isSelected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant
+                            val borderColor = if (isSelected) MaterialTheme.colorScheme.primary else Color.Transparent
+
+                            Surface(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .height(40.dp)
+                                    .clickable { viewModel.setDateFormat(optionCode) }
+                                    .testTag("date_format_chip_$optionCode"),
+                                shape = RoundedCornerShape(20.dp),
+                                color = containerColor,
+                                contentColor = contentColor,
+                                border = androidx.compose.foundation.BorderStroke(1.dp, borderColor)
+                            ) {
+                                Box(
+                                    contentAlignment = Alignment.Center,
+                                    modifier = Modifier.fillMaxSize()
+                                ) {
+                                    Text(
+                                        text = label,
+                                        fontSize = 11.sp,
+                                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
             // Section 3: Database Portability Backup / Restore (EI-04/EI-07 Required!)
             Text(
                 text = if (isFarsi) "مدیریت اطلاعات و پشتیبان‌گیری" else "Backup & Portability Engine",

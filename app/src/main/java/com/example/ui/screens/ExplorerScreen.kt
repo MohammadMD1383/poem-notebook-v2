@@ -326,6 +326,7 @@ fun ExplorerScreen(
                             NoteCard(
                                 note = note,
                                 isFarsi = isFarsi,
+                                formattedDate = viewModel.formatNoteDate(note.updatedAt),
                                 onClick = { viewModel.openNoteForEditing(note.id) },
                                 onLongClick = {
                                     selectedNoteForActions = note
@@ -1148,6 +1149,7 @@ fun FolderCard(
 fun NoteCard(
     note: NoteEntity,
     isFarsi: Boolean,
+    formattedDate: String,
     onClick: () -> Unit,
     onLongClick: () -> Unit
 ) {
@@ -1236,8 +1238,6 @@ fun NoteCard(
             Spacer(modifier = Modifier.height(8.dp))
 
             // Show updated timestamp
-            val formatter = remember { SimpleDateFormat("yyyy/MM/dd HH:mm", Locale.getDefault()) }
-            val formattedDate = formatter.format(Date(note.updatedAt))
 
             Text(
                 text = formattedDate,
