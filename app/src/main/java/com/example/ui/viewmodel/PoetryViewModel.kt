@@ -507,6 +507,12 @@ class PoetryViewModel(application: Application) : AndroidViewModel(application) 
     var searchTypeFilter by mutableStateOf("") // "ALL", "CODE", "TABLE", "IMAGE", "TEXT"
     var isRegexSearch by mutableStateOf(false)
 
+    // Specific search scopes
+    var searchInTitle by mutableStateOf(true)
+    var searchInContent by mutableStateOf(true)
+    var searchInCaptions by mutableStateOf(true)
+    var searchInTags by mutableStateOf(true)
+
     var searchResults by mutableStateOf<List<SearchResultItem>>(emptyList())
         private set
 
@@ -519,7 +525,7 @@ class PoetryViewModel(application: Application) : AndroidViewModel(application) 
                     // Folder filter
                     if (searchFolderFilter != null && note.folderId != searchFolderFilter) return@filter false
 
-                    // Tag filter
+                    // Tag filter (distinct from searchInTags, which is search QUERY targeting tags)
                     if (searchTagFilter.isNotBlank()) {
                         val noteTags = note.tags.split(",").map { it.trim().lowercase() }
                         if (!noteTags.contains(searchTagFilter.trim().lowercase())) return@filter false
@@ -544,35 +550,111 @@ class PoetryViewModel(application: Application) : AndroidViewModel(application) 
 
                     if (searchQuery.isBlank()) return@filter true
 
-                    // Check if title or any block content matches
-                    if (isRegexSearch) {
-                        try {
-                            val regex = searchQuery.toRegex(RegexOption.IGNORE_CASE)
-                            regex.containsMatchIn(note.title) || blocksGroup.any { regex.containsMatchIn(it.content) }
-                        } catch (e: Exception) {
-                            // Invalid regex fallback
-                            note.title.contains(searchQuery, ignoreCase = true) || blocksGroup.any { it.content.contains(searchQuery, ignoreCase = true) }
+                    // Define helper for pattern verification (contains or regex match)
+                    val matcher: (String) -> Boolean = { text ->
+                        if (isRegexSearch) {
+                            try {
+                                val regex = searchQuery.toRegex(RegexOption.IGNORE_CASE)
+                                regex.containsMatchIn(text)
+                            } catch (e: Exception) {
+                                text.contains(searchQuery, ignoreCase = true)
+                            }
+                        } else {
+                            text.contains(searchQuery, ignoreCase = true)
                         }
-                    } else {
-                        note.title.contains(searchQuery, ignoreCase = true) || blocksGroup.any { it.content.contains(searchQuery, ignoreCase = true) }
                     }
+
+                    val matchesTitle = searchInTitle && matcher(note.title)
+                    val matchesTags = searchInTags && note.tags.split(",").any { matcher(it.trim()) }
+
+                    val matchesBlocks = blocksGroup.any { b ->
+                        when (b.type) {
+                            "IMAGE" -> {
+                                searchInCaptions && b.meta != null && matcher(b.meta!!)
+                            }
+                            else -> {
+                                searchInContent && matcher(b.content)
+                            }
+                        }
+                    }
+
+                    matchesTitle || matchesTags || matchesBlocks
                 }
 
                 // Transform to search items containing snippets
                 val resultItems = filtered.map { note ->
                     val blocksGroup = db.blockDao().getBlocksForNote(note.id)
                     var snippet = ""
+                    var foundSnippetBlock = false
+
+                    val matcher: (String) -> Boolean = { text ->
+                        if (isRegexSearch) {
+                            try {
+                                val regex = searchQuery.toRegex(RegexOption.IGNORE_CASE)
+                                regex.containsMatchIn(text)
+                            } catch (e: Exception) {
+                                text.contains(searchQuery, ignoreCase = true)
+                            }
+                        } else {
+                            text.contains(searchQuery, ignoreCase = true)
+                        }
+                    }
+
+                    // Look for matched block content to construct snippet
                     for (b in blocksGroup) {
-                        if (searchQuery.isNotBlank() && b.content.contains(searchQuery, ignoreCase = true)) {
-                            val idx = b.content.indexOf(searchQuery, ignoreCase = true)
-                            val start = maxOf(0, idx - 30)
-                            val end = minOf(b.content.length, idx + searchQuery.length + 30)
-                            snippet = "..." + b.content.substring(start, end) + "..."
+                        var matchText = ""
+                        var isMatch = false
+
+                        if (b.type == "IMAGE") {
+                            if (searchInCaptions && b.meta != null && matcher(b.meta!!)) {
+                                matchText = b.meta!!
+                                isMatch = true
+                            }
+                        } else {
+                            if (searchInContent && matcher(b.content)) {
+                                matchText = b.content
+                                isMatch = true
+                            }
+                        }
+
+                        if (isMatch) {
+                            if (searchQuery.isNotBlank() && matchText.contains(searchQuery, ignoreCase = true)) {
+                                val idx = matchText.indexOf(searchQuery, ignoreCase = true)
+                                val start = maxOf(0, idx - 40)
+                                val end = minOf(matchText.length, idx + searchQuery.length + 40)
+                                snippet = (if (start > 0) "..." else "") + matchText.substring(start, end) + (if (end < matchText.length) "..." else "")
+                            } else if (searchQuery.isNotBlank() && isRegexSearch) {
+                                try {
+                                    val regex = searchQuery.toRegex(RegexOption.IGNORE_CASE)
+                                    val matchResult = regex.find(matchText)
+                                    if (matchResult != null) {
+                                        val idx = matchResult.range.first
+                                        val len = matchResult.value.length
+                                        val start = maxOf(0, idx - 40)
+                                        val end = minOf(matchText.length, idx + len + 40)
+                                        snippet = (if (start > 0) "..." else "") + matchText.substring(start, end) + (if (end < matchText.length) "..." else "")
+                                    } else {
+                                        snippet = matchText.take(80)
+                                    }
+                                } catch (e: Exception) {
+                                    snippet = matchText.take(80)
+                                }
+                            } else {
+                                snippet = matchText.take(80)
+                            }
+                            foundSnippetBlock = true
                             break
                         }
                     }
-                    if (snippet.isBlank() && blocksGroup.isNotEmpty()) {
-                        snippet = blocksGroup.first().content.take(60)
+
+                    // Fallback to tags or first block
+                    if (!foundSnippetBlock) {
+                        if (searchInTags && note.tags.split(",").any { matcher(it.trim()) }) {
+                            val matchedTag = note.tags.split(",").find { matcher(it.trim()) }?.trim() ?: ""
+                            snippet = if (isFarsi) "برچسب منطبق شده: $matchedTag" else "Matched tag: $matchedTag"
+                        } else if (blocksGroup.isNotEmpty()) {
+                            snippet = blocksGroup.first().content.take(80)
+                        }
                     }
 
                     // Find folder breadcrumbs
