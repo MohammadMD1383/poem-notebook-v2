@@ -1,7 +1,6 @@
 package com.example.ui.screens
 
 import android.content.Context
-import android.content.Intent
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -31,7 +30,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.core.content.FileProvider
 import com.example.ui.translation.Translations
 import com.example.ui.viewmodel.PoetryViewModel
 import java.io.File
@@ -102,6 +100,34 @@ fun SettingsScreen(
                 e.printStackTrace()
                 Toast.makeText(context, if (isFarsi) "خطا در وارد کردن نسخه قدیمی!" else "Failed to import old version database archive.", Toast.LENGTH_LONG).show()
             }
+        }
+    }
+
+    // State to hold the pending export zip file while the save dialog is open
+    var pendingExportZipFile by remember { mutableStateOf<File?>(null) }
+
+    // Save dialog for exporting ZIP backup
+    val saveBackupLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.CreateDocument("application/zip")
+    ) { destUri ->
+        destUri?.let { uri ->
+            val zipFile = pendingExportZipFile
+            if (zipFile != null && zipFile.exists()) {
+                try {
+                    context.contentResolver.openOutputStream(uri)?.use { output ->
+                        zipFile.inputStream().use { input ->
+                            input.copyTo(output)
+                        }
+                    }
+                    Toast.makeText(context, Translations.get("backup_success", isFarsi), Toast.LENGTH_LONG).show()
+                } catch (e: Exception) {
+                    e.printStackTrace()
+                    Toast.makeText(context, Translations.get("backup_failed", isFarsi), Toast.LENGTH_LONG).show()
+                }
+            } else {
+                Toast.makeText(context, Translations.get("backup_failed", isFarsi), Toast.LENGTH_LONG).show()
+            }
+            pendingExportZipFile = null
         }
     }
 
@@ -395,23 +421,8 @@ fun SettingsScreen(
                         onClick = {
                             viewModel.triggerExportBackup(context) { zipFile ->
                                 if (zipFile != null && zipFile.exists()) {
-                                    // Launch share sheet using FileProvider
-                                    try {
-                                        val uri = FileProvider.getUriForFile(
-                                            context,
-                                            "com.example.fileprovider",
-                                            zipFile
-                                        )
-                                        val intent = Intent(Intent.ACTION_SEND).apply {
-                                            type = "application/zip"
-                                            putExtra(Intent.EXTRA_STREAM, uri)
-                                            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                                        }
-                                        context.startActivity(Intent.createChooser(intent, Translations.get("export_backup", isFarsi)))
-                                    } catch (e: Exception) {
-                                        e.printStackTrace()
-                                        Toast.makeText(context, Translations.get("backup_failed", isFarsi), Toast.LENGTH_LONG).show()
-                                    }
+                                    pendingExportZipFile = zipFile
+                                    saveBackupLauncher.launch(zipFile.name)
                                 } else {
                                     Toast.makeText(context, Translations.get("backup_failed", isFarsi), Toast.LENGTH_LONG).show()
                                 }
