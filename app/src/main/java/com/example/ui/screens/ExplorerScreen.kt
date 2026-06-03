@@ -80,6 +80,7 @@ fun ExplorerScreen(
                     Text(
                         text = Translations.get("app_name", isFarsi),
                         fontWeight = FontWeight.Bold,
+                        fontStyle = androidx.compose.ui.text.font.FontStyle.Italic
                     )
                 },
                 actions = {

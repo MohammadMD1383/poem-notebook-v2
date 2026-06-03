@@ -625,6 +625,22 @@ class PoetryViewModel(application: Application) : AndroidViewModel(application) 
             onComplete(success)
         }
     }
+
+    fun triggerImportFromOldVersion(context: Context, zipFile: File, onComplete: (Boolean) -> Unit) {
+        viewModelScope.launch {
+            val success = BackupHelper.importFromOldVersion(context, zipFile, db)
+            backupStatusMessage = if (success) {
+                if (isFarsi) "نسخه اطلاعات قدیمی با موفقیت وارد شد!" else "Old version directory restored successfully!"
+            } else {
+                if (isFarsi) "وارد کردن فایل قدیمی با خطا مواجه شد!" else "Failed to import old version database archive."
+            }
+            if (success) {
+                // Refresh all folders and content
+                changeActiveFolder(null)
+            }
+            onComplete(success)
+        }
+    }
 }
 
 data class SearchResultItem(
