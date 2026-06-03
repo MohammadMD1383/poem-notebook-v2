@@ -76,6 +76,35 @@ fun SettingsScreen(
         }
     }
 
+    // File picker for restoring ZIP backup from old version
+    val oldVersionRestoreLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.GetContent()
+    ) { uri ->
+        uri?.let {
+            val cacheFile = File(context.cacheDir, "temp_old_restore_backup.zip")
+            try {
+                // Copy selected file to cache
+                context.contentResolver.openInputStream(it)?.use { input ->
+                    FileOutputStream(cacheFile).use { output ->
+                        input.copyTo(output)
+                    }
+                }
+
+                // Trigger restore in database for old version
+                viewModel.triggerImportFromOldVersion(context, cacheFile) { success ->
+                    if (success) {
+                        Toast.makeText(context, if (isFarsi) "نسخه قدیمی با موفقیت وارد شد!" else "Old version imported successfully!", Toast.LENGTH_LONG).show()
+                    } else {
+                        Toast.makeText(context, if (isFarsi) "خطا در وارد کردن نسخه قدیمی!" else "Failed to import old version database archive.", Toast.LENGTH_LONG).show()
+                    }
+                }
+            } catch (e: Exception) {
+                e.printStackTrace()
+                Toast.makeText(context, if (isFarsi) "خطا در وارد کردن نسخه قدیمی!" else "Failed to import old version database archive.", Toast.LENGTH_LONG).show()
+            }
+        }
+    }
+
     Scaffold(
         modifier = modifier.testTag("settings_screen"),
         topBar = {
@@ -315,6 +344,17 @@ fun SettingsScreen(
                         Icon(Icons.Default.Restore, contentDescription = null)
                         Spacer(modifier = Modifier.width(12.dp))
                         Text(Translations.get("import_backup", isFarsi))
+                    }
+
+                    FilledTonalButton(
+                        modifier = Modifier.fillMaxWidth().testTag("import_old_version_btn"),
+                        onClick = {
+                            oldVersionRestoreLauncher.launch("application/zip")
+                        }
+                    ) {
+                        Icon(Icons.Default.Restore, contentDescription = null)
+                        Spacer(modifier = Modifier.width(12.dp))
+                        Text(Translations.get("import_old_version", isFarsi))
                     }
                 }
             }
