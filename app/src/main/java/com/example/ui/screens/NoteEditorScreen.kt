@@ -34,6 +34,7 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
@@ -347,306 +348,6 @@ fun NoteEditorScreen(
                     focusManager.clearFocus()
                 }
         ) {
-            // Redesigned modern, visual tags layout inspired by reference
-            if (isEditable) {
-                Card(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 8.dp),
-                    colors = CardDefaults.cardColors(
-                        containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.15f)
-                    ),
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f)),
-                    shape = RoundedCornerShape(12.dp)
-                ) {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(12.dp)
-                    ) {
-                        // Header info
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(6.dp)
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Default.LocalOffer,
-                                    contentDescription = null,
-                                    tint = MaterialTheme.colorScheme.primary,
-                                    modifier = Modifier.size(16.dp)
-                                )
-                                Text(
-                                    text = Translations.get("tags", isFarsi),
-                                    style = MaterialTheme.typography.titleSmall,
-                                    fontWeight = FontWeight.Bold,
-                                    color = MaterialTheme.colorScheme.onSurface
-                                )
-                            }
-                            Text(
-                                text = if (isFarsi) "با کاما یا افزودن جدا کنید" else "Separate with commas or click Add",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.primary.copy(alpha = 0.8f)
-                            )
-                        }
-
-                        Spacer(modifier = Modifier.height(10.dp))
-
-                        val tagsList = remember(tagsInput) {
-                            tagsInput.split(",").map { it.trim() }.filter { it.isNotEmpty() }
-                        }
-
-                        // FlowRow displaying the existing tags as removable chips
-                        if (tagsList.isNotEmpty()) {
-                            FlowRow(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(bottom = 10.dp),
-                                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                                verticalArrangement = Arrangement.spacedBy(6.dp)
-                            ) {
-                                tagsList.forEach { tag ->
-                                    Card(
-                                        colors = CardDefaults.cardColors(
-                                            containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.5f)
-                                        ),
-                                        shape = RoundedCornerShape(8.dp),
-                                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.15f)),
-                                        modifier = Modifier.testTag("tag_chip_${tag}")
-                                    ) {
-                                        Row(
-                                            verticalAlignment = Alignment.CenterVertically,
-                                            modifier = Modifier.padding(start = 10.dp, end = 2.dp, top = 2.dp, bottom = 2.dp),
-                                            horizontalArrangement = Arrangement.spacedBy(4.dp)
-                                        ) {
-                                            Text(
-                                                text = "#$tag",
-                                                style = MaterialTheme.typography.bodySmall.copy(
-                                                    fontWeight = FontWeight.Bold,
-                                                    color = MaterialTheme.colorScheme.onPrimaryContainer
-                                                )
-                                            )
-                                            IconButton(
-                                                onClick = {
-                                                    val newList = tagsList.toMutableList()
-                                                    newList.remove(tag)
-                                                    val updated = newList.joinToString(",")
-                                                    tagsInput = updated
-                                                    viewModel.updateNoteTags(updated)
-                                                },
-                                                modifier = Modifier.size(24.dp)
-                                            ) {
-                                                Icon(
-                                                    imageVector = Icons.Default.Close,
-                                                    contentDescription = "Remove tag",
-                                                    tint = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.7f),
-                                                    modifier = Modifier.size(12.dp)
-                                                )
-                                            }
-                                        }
-                                    }
-                                }
-                            }
-                        } else {
-                            Text(
-                                text = Translations.get("add_tag", isFarsi),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f),
-                                fontStyle = FontStyle.Italic,
-                                modifier = Modifier.padding(bottom = 10.dp, start = 4.dp)
-                            )
-                        }
-
-                        // Compact inline field & beautiful add button
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            OutlinedTextField(
-                                value = typedTagText,
-                                onValueChange = { newVal ->
-                                    if (newVal.endsWith(",") || newVal.endsWith("،")) {
-                                        val cleanTag = newVal.dropLast(1).trim()
-                                        if (cleanTag.isNotEmpty() && !tagsList.contains(cleanTag)) {
-                                            val newList = tagsList.toMutableList()
-                                            newList.add(cleanTag)
-                                            val updated = newList.joinToString(",")
-                                            tagsInput = updated
-                                            viewModel.updateNoteTags(updated)
-                                        }
-                                        typedTagText = ""
-                                    } else {
-                                        typedTagText = newVal
-                                    }
-                                },
-                                placeholder = {
-                                    Text(
-                                        text = if (isFarsi) "برچسب جدید..." else "New tag...",
-                                        fontSize = 12.sp,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f)
-                                    )
-                                },
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .height(48.dp)
-                                    .testTag("note_tags_outlined_input"),
-                                shape = RoundedCornerShape(8.dp),
-                                textStyle = MaterialTheme.typography.bodyMedium.copy(fontSize = 13.sp),
-                                singleLine = true,
-                                colors = OutlinedTextFieldDefaults.colors(
-                                    focusedContainerColor = MaterialTheme.colorScheme.surface,
-                                    unfocusedContainerColor = MaterialTheme.colorScheme.surface,
-                                    focusedBorderColor = MaterialTheme.colorScheme.primary,
-                                    unfocusedBorderColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f)
-                                )
-                            )
-
-                            Button(
-                                onClick = {
-                                    val cleanTag = typedTagText.trim()
-                                    if (cleanTag.isNotEmpty() && !tagsList.contains(cleanTag)) {
-                                        val newList = tagsList.toMutableList()
-                                        newList.add(cleanTag)
-                                        val updated = newList.joinToString(",")
-                                        tagsInput = updated
-                                        viewModel.updateNoteTags(updated)
-                                        typedTagText = ""
-                                    }
-                                },
-                                enabled = typedTagText.isNotBlank(),
-                                modifier = Modifier.height(40.dp),
-                                shape = RoundedCornerShape(8.dp),
-                                contentPadding = PaddingValues(horizontal = 14.dp)
-                            ) {
-                                Text(
-                                    text = if (isFarsi) "افزودن" else "Add",
-                                    fontSize = 12.sp,
-                                    fontWeight = FontWeight.Bold
-                                )
-                            }
-                        }
-
-                        // Auto-complete inline suggestions scrollbar
-                        val allUniqueTags by viewModel.allTagsFlow.collectAsState()
-                        val suggestedTags = remember(allUniqueTags, tagsList, typedTagText) {
-                            allUniqueTags.filter { tag ->
-                                tag !in tagsList && (typedTagText.isEmpty() || tag.contains(typedTagText, ignoreCase = true))
-                            }
-                        }
-
-                        if (suggestedTags.isNotEmpty()) {
-                            Spacer(modifier = Modifier.height(10.dp))
-                            Text(
-                                text = if (isFarsi) "پیشنهادها:" else "Suggestions:",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
-                                modifier = Modifier.padding(start = 4.dp, bottom = 4.dp)
-                            )
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .horizontalScroll(rememberScrollState()),
-                                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                suggestedTags.forEach { tag ->
-                                    Card(
-                                        colors = CardDefaults.cardColors(
-                                            containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.25f)
-                                        ),
-                                        shape = RoundedCornerShape(8.dp),
-                                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.1f)),
-                                        modifier = Modifier
-                                            .clickable {
-                                                val newList = tagsList.toMutableList()
-                                                newList.add(tag)
-                                                val updated = newList.joinToString(",")
-                                                tagsInput = updated
-                                                viewModel.updateNoteTags(updated)
-                                                typedTagText = ""
-                                            }
-                                            .testTag("tag_suggestion_${tag}")
-                                    ) {
-                                        Row(
-                                            verticalAlignment = Alignment.CenterVertically,
-                                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
-                                            horizontalArrangement = Arrangement.spacedBy(4.dp)
-                                        ) {
-                                            Icon(
-                                                imageVector = Icons.Default.Add,
-                                                contentDescription = "Add suggestion",
-                                                tint = MaterialTheme.colorScheme.primary,
-                                                modifier = Modifier.size(12.dp)
-                                            )
-                                            Text(
-                                                text = tag,
-                                                style = MaterialTheme.typography.bodySmall.copy(
-                                                    fontWeight = FontWeight.Medium,
-                                                    color = MaterialTheme.colorScheme.primary
-                                                )
-                                            )
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
-            } else {
-                // Read-only elegant tag chips row
-                val tagsList = remember(tagsInput) {
-                    tagsInput.split(",").map { it.trim() }.filter { it.isNotEmpty() }
-                }
-                if (tagsList.isNotEmpty()) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 16.dp, vertical = 8.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.LocalOffer,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.primary.copy(alpha = 0.8f),
-                            modifier = Modifier.size(16.dp)
-                        )
-                        Spacer(modifier = Modifier.width(10.dp))
-                        Row(
-                            modifier = Modifier
-                                .weight(1f)
-                                .horizontalScroll(rememberScrollState()),
-                            horizontalArrangement = Arrangement.spacedBy(6.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            tagsList.forEach { tag ->
-                                Card(
-                                    colors = CardDefaults.cardColors(
-                                        containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.35f)
-                                    ),
-                                    shape = RoundedCornerShape(8.dp),
-                                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.1f))
-                                ) {
-                                    Text(
-                                        text = "#$tag",
-                                        style = MaterialTheme.typography.bodyMedium.copy(
-                                            fontWeight = FontWeight.Bold,
-                                            color = MaterialTheme.colorScheme.primary
-                                        ),
-                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
-                                    )
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-
-            HorizontalDivider(color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.08f))
 
             if (viewModel.isRawMarkdownPreview) {
                 // Raw Markdown View Mode
@@ -717,6 +418,268 @@ fun NoteEditorScreen(
                         verticalArrangement = Arrangement.spacedBy(8.dp),
                         contentPadding = PaddingValues(bottom = 120.dp, top = 8.dp)
                     ) {
+                        item {
+                            if (isEditable) {
+                                Card(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(vertical = 4.dp),
+                                    colors = CardDefaults.cardColors(
+                                        containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.15f)
+                                    ),
+                                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f)),
+                                    shape = RoundedCornerShape(12.dp)
+                                ) {
+                                    Column(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .padding(12.dp)
+                                    ) {
+                                        // Header info
+                                        Row(
+                                            modifier = Modifier.fillMaxWidth(),
+                                            horizontalArrangement = Arrangement.SpaceBetween,
+                                            verticalAlignment = Alignment.CenterVertically
+                                        ) {
+                                            Row(
+                                                verticalAlignment = Alignment.CenterVertically,
+                                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                            ) {
+                                                Icon(
+                                                    imageVector = Icons.Default.LocalOffer,
+                                                    contentDescription = null,
+                                                    tint = MaterialTheme.colorScheme.primary,
+                                                    modifier = Modifier.size(16.dp)
+                                                )
+                                                Text(
+                                                    text = Translations.get("tags", isFarsi),
+                                                    style = MaterialTheme.typography.titleSmall,
+                                                    fontWeight = FontWeight.Bold,
+                                                    color = MaterialTheme.colorScheme.onSurface
+                                                )
+                                            }
+                                        }
+
+                                        Spacer(modifier = Modifier.height(8.dp))
+
+                                        val tagsList = remember(tagsInput) {
+                                            tagsInput.split(",").map { it.trim() }.filter { it.isNotEmpty() }
+                                        }
+
+                                        FlowRow(
+                                            modifier = Modifier.fillMaxWidth(),
+                                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                                        ) {
+                                            tagsList.forEach { tag ->
+                                                Card(
+                                                    colors = CardDefaults.cardColors(
+                                                        containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.5f)
+                                                    ),
+                                                    shape = RoundedCornerShape(8.dp),
+                                                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.15f)),
+                                                    modifier = Modifier.testTag("tag_chip_${tag}")
+                                                ) {
+                                                    Row(
+                                                        verticalAlignment = Alignment.CenterVertically,
+                                                        modifier = Modifier.padding(start = 10.dp, end = 2.dp, top = 2.dp, bottom = 2.dp),
+                                                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                                    ) {
+                                                        Text(
+                                                            text = "#$tag",
+                                                            style = MaterialTheme.typography.bodySmall.copy(
+                                                                fontWeight = FontWeight.Bold,
+                                                                color = MaterialTheme.colorScheme.onPrimaryContainer
+                                                            )
+                                                        )
+                                                        IconButton(
+                                                            onClick = {
+                                                                val newList = tagsList.toMutableList()
+                                                                newList.remove(tag)
+                                                                val updated = newList.joinToString(",")
+                                                                tagsInput = updated
+                                                                viewModel.updateNoteTags(updated)
+                                                            },
+                                                            modifier = Modifier.size(24.dp)
+                                                        ) {
+                                                            Icon(
+                                                                imageVector = Icons.Default.Close,
+                                                                contentDescription = "Remove tag",
+                                                                tint = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.7f),
+                                                                modifier = Modifier.size(12.dp)
+                                                            )
+                                                        }
+                                                    }
+                                                }
+                                            }
+
+                                            // Compact inline BasicTextField for new tags - no add button!
+                                            Box(
+                                                modifier = Modifier
+                                                    .widthIn(min = 120.dp)
+                                                    .padding(vertical = 4.dp)
+                                            ) {
+                                                BasicTextField(
+                                                    value = typedTagText,
+                                                    onValueChange = { newVal ->
+                                                        // Split by space, comma or Persian comma to trigger add
+                                                        if (newVal.endsWith(" ") || newVal.endsWith(",") || newVal.endsWith("،")) {
+                                                            val cleanTag = newVal.trim().removeSuffix(",").removeSuffix("،").trim()
+                                                            if (cleanTag.isNotEmpty() && !tagsList.contains(cleanTag)) {
+                                                                val newList = tagsList.toMutableList()
+                                                                newList.add(cleanTag)
+                                                                val updated = newList.joinToString(",")
+                                                                tagsInput = updated
+                                                                viewModel.updateNoteTags(updated)
+                                                            }
+                                                            typedTagText = ""
+                                                        } else {
+                                                            typedTagText = newVal
+                                                        }
+                                                    },
+                                                    textStyle = MaterialTheme.typography.bodyMedium.copy(
+                                                        color = MaterialTheme.colorScheme.onSurface,
+                                                        fontSize = 13.sp
+                                                    ),
+                                                    singleLine = true,
+                                                    cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
+                                                    modifier = Modifier
+                                                        .fillMaxWidth()
+                                                        .testTag("note_tags_outlined_input"),
+                                                    decorationBox = { innerTextField ->
+                                                        if (typedTagText.isEmpty()) {
+                                                            Text(
+                                                                text = if (isFarsi) "+ افزودن برچسب (با فاصله)..." else "+ add tag (use space)...",
+                                                                fontSize = 12.sp,
+                                                                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f)
+                                                            )
+                                                        }
+                                                        innerTextField()
+                                                    }
+                                                )
+                                            }
+                                        }
+
+                                        // Auto-complete suggestions scrollbar
+                                        val allUniqueTags by viewModel.allTagsFlow.collectAsState()
+                                        val suggestedTags = remember(allUniqueTags, tagsList, typedTagText) {
+                                            allUniqueTags.filter { tag ->
+                                                tag !in tagsList && (typedTagText.isEmpty() || tag.contains(typedTagText, ignoreCase = true))
+                                            }
+                                        }
+
+                                        if (suggestedTags.isNotEmpty()) {
+                                            Spacer(modifier = Modifier.height(10.dp))
+                                            Text(
+                                                text = if (isFarsi) "پیشنهادها:" else "Suggestions:",
+                                                style = MaterialTheme.typography.labelSmall,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
+                                                modifier = Modifier.padding(start = 4.dp, bottom = 4.dp)
+                                            )
+                                            Row(
+                                                modifier = Modifier
+                                                    .fillMaxWidth()
+                                                    .horizontalScroll(rememberScrollState()),
+                                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                                verticalAlignment = Alignment.CenterVertically
+                                            ) {
+                                                suggestedTags.forEach { tag ->
+                                                    Card(
+                                                        colors = CardDefaults.cardColors(
+                                                            containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.25f)
+                                                        ),
+                                                        shape = RoundedCornerShape(8.dp),
+                                                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.1f)),
+                                                        modifier = Modifier
+                                                            .clickable {
+                                                                val newList = tagsList.toMutableList()
+                                                                newList.add(tag)
+                                                                val updated = newList.joinToString(",")
+                                                                tagsInput = updated
+                                                                viewModel.updateNoteTags(updated)
+                                                                typedTagText = ""
+                                                            }
+                                                            .testTag("tag_suggestion_${tag}")
+                                                    ) {
+                                                        Row(
+                                                            verticalAlignment = Alignment.CenterVertically,
+                                                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                                                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                                        ) {
+                                                            Icon(
+                                                                imageVector = Icons.Default.Add,
+                                                                contentDescription = "Add suggestion",
+                                                                tint = MaterialTheme.colorScheme.primary,
+                                                                modifier = Modifier.size(12.dp)
+                                                            )
+                                                            Text(
+                                                                text = tag,
+                                                                style = MaterialTheme.typography.bodySmall.copy(
+                                                                    fontWeight = FontWeight.Medium,
+                                                                    color = MaterialTheme.colorScheme.primary
+                                                                )
+                                                            )
+                                                        }
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            } else {
+                                // Read-only elegant tag chips row
+                                val tagsList = remember(tagsInput) {
+                                    tagsInput.split(",").map { it.trim() }.filter { it.isNotEmpty() }
+                                }
+                                if (tagsList.isNotEmpty()) {
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .padding(vertical = 8.dp),
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Default.LocalOffer,
+                                            contentDescription = null,
+                                            tint = MaterialTheme.colorScheme.primary.copy(alpha = 0.8f),
+                                            modifier = Modifier.size(16.dp)
+                                        )
+                                        Spacer(modifier = Modifier.width(10.dp))
+                                        Row(
+                                            modifier = Modifier
+                                                .weight(1f)
+                                                .horizontalScroll(rememberScrollState()),
+                                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                            verticalAlignment = Alignment.CenterVertically
+                                        ) {
+                                            tagsList.forEach { tag ->
+                                                Card(
+                                                    colors = CardDefaults.cardColors(
+                                                        containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.35f)
+                                                    ),
+                                                    shape = RoundedCornerShape(8.dp),
+                                                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.1f))
+                                                ) {
+                                                    Text(
+                                                        text = "#$tag",
+                                                        style = MaterialTheme.typography.bodyMedium.copy(
+                                                            fontWeight = FontWeight.Bold,
+                                                            color = MaterialTheme.colorScheme.primary
+                                                        ),
+                                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                                                    )
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                            HorizontalDivider(
+                                modifier = Modifier.padding(vertical = 4.dp),
+                                color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.08f)
+                            )
+                        }
+
                         itemsIndexed(viewModel.editorBlocks) { index, block ->
                             val isFocused = (index == focusedBlockIndex)
 
