@@ -734,34 +734,23 @@ fun NoteEditorScreen(
                         val activeBlock = viewModel.editorBlocks.getOrNull(focusedBlockIndex!!)
                         if (activeBlock != null) {
                             val activeBlockIndex = focusedBlockIndex!!
-                            val isBlockRtl = when (activeBlock.isRtl) {
-                                true -> true
-                                false -> false
-                                null -> {
-                                    val firstChar = activeBlock.content.trim().firstOrNull() ?: ' '
-                                    firstChar.code in 0x0600..0x06FF || firstChar.code in 0x0750..0x077F || firstChar.code in 0xFB50..0xFDFF || firstChar.code in 0xFE70..0xFEFF
-                                }
-                            }
-                            val toolbarLayoutDirection = if (isBlockRtl) LayoutDirection.Rtl else LayoutDirection.Ltr
-                            
-                            CompositionLocalProvider(LocalLayoutDirection provides toolbarLayoutDirection) {
-                                Card(
+                            Card(
+                                modifier = Modifier
+                                    .align(Alignment.BottomCenter)
+                                    .fillMaxWidth()
+                                    .padding(16.dp)
+                                    .navigationBarsPadding(),
+                                colors = CardDefaults.cardColors(
+                                    containerColor = MaterialTheme.colorScheme.surfaceVariant
+                                ),
+                                elevation = CardDefaults.cardElevation(defaultElevation = 6.dp)
+                            ) {
+                                Column(
                                     modifier = Modifier
-                                        .align(Alignment.BottomCenter)
                                         .fillMaxWidth()
-                                        .padding(16.dp)
-                                        .navigationBarsPadding(),
-                                    colors = CardDefaults.cardColors(
-                                        containerColor = MaterialTheme.colorScheme.surfaceVariant
-                                    ),
-                                    elevation = CardDefaults.cardElevation(defaultElevation = 6.dp)
+                                        .padding(horizontal = 8.dp, vertical = 6.dp),
+                                    verticalArrangement = Arrangement.spacedBy(4.dp)
                                 ) {
-                                    Column(
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .padding(horizontal = 8.dp, vertical = 6.dp),
-                                        verticalArrangement = Arrangement.spacedBy(4.dp)
-                                    ) {
                                         Row(
                                             modifier = Modifier
                                                 .fillMaxWidth()
@@ -1041,7 +1030,6 @@ fun NoteEditorScreen(
                 }
             }
         }
-    }
 
     // --- Block Type Selection Overlay Dialog ---
     if (showBlockSelectorMenu) {
