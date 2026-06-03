@@ -17,6 +17,7 @@ import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.util.lerp
+import androidx.activity.BackEventCompat
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.ui.predictiveback.rememberPredictiveBackState
 import com.example.ui.screens.ExplorerScreen
@@ -64,8 +65,10 @@ class MainActivity : ComponentActivity() {
                     val progress = backState.progress
                     val gestureActive = backState.isActive
 
-                    // The swipe direction: +1 for left-edge swipe, -1 for right-edge.
-                    val swipeSign = if (isRtl) -1f else 1f
+                    // The swipe direction based on the actual gesture edge:
+                    // +1 for left-edge swipe (slide right to reveal from left),
+                    // -1 for right-edge swipe (slide left to reveal from right).
+                    val swipeSign = if (backState.swipeEdge == BackEventCompat.EDGE_LEFT) 1f else -1f
 
                     // Scale the outgoing screen down to 92 % at full gesture.
                     val gestureScale = lerp(1f, 0.92f, progress)
