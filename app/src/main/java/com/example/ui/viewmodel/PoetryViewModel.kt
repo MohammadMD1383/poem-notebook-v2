@@ -498,10 +498,26 @@ class PoetryViewModel(application: Application) : AndroidViewModel(application) 
         var inCode = false
         var codeContent = java.lang.StringBuilder()
         var codeLang = ""
+        val paragraphBuffer = mutableListOf<String>()
+
+        fun flushParagraph() {
+            if (paragraphBuffer.isNotEmpty()) {
+                blocks.add(
+                    BlockEntity(
+                        noteId = 0,
+                        type = "PARAGRAPH",
+                        content = paragraphBuffer.joinToString("\n"),
+                        orderIndex = blocks.size
+                    )
+                )
+                paragraphBuffer.clear()
+            }
+        }
 
         for (line in lines) {
             val trimmed = line.trim()
             if (trimmed.startsWith("```")) {
+                flushParagraph()
                 if (inCode) {
                     blocks.add(
                         BlockEntity(
@@ -527,45 +543,58 @@ class PoetryViewModel(application: Application) : AndroidViewModel(application) 
                 continue
             }
 
-            if (trimmed.isEmpty()) continue
+            if (trimmed.isEmpty()) {
+                flushParagraph()
+                continue
+            }
 
             when {
                 trimmed.startsWith("# ") -> {
+                    flushParagraph()
                     blocks.add(BlockEntity(noteId = 0, type = "H1", content = trimmed.substring(2).trim(), orderIndex = blocks.size))
                 }
                 trimmed.startsWith("## ") -> {
+                    flushParagraph()
                     blocks.add(BlockEntity(noteId = 0, type = "H2", content = trimmed.substring(3).trim(), orderIndex = blocks.size))
                 }
                 trimmed.startsWith("### ") -> {
+                    flushParagraph()
                     blocks.add(BlockEntity(noteId = 0, type = "H3", content = trimmed.substring(4).trim(), orderIndex = blocks.size))
                 }
                 trimmed.startsWith("> ") -> {
+                    flushParagraph()
                     blocks.add(BlockEntity(noteId = 0, type = "BLOCKQUOTE", content = trimmed.substring(2).trim(), orderIndex = blocks.size))
                 }
                 trimmed.startsWith("* ") || trimmed.startsWith("- ") -> {
+                    flushParagraph()
                     blocks.add(BlockEntity(noteId = 0, type = "BULLET_LIST", content = trimmed.substring(2).trim(), orderIndex = blocks.size))
                 }
                 trimmed.firstOrNull()?.isDigit() == true && trimmed.contains(". ") -> {
+                    flushParagraph()
                     val dotIdx = trimmed.indexOf(". ")
                     val num = trimmed.substring(0, dotIdx).trim()
                     val text = trimmed.substring(dotIdx + 2).trim()
                     blocks.add(BlockEntity(noteId = 0, type = "NUMBER_LIST", content = text, orderIndex = blocks.size, meta = num))
                 }
                 trimmed == "---" || trimmed == "***" -> {
+                    flushParagraph()
                     blocks.add(BlockEntity(noteId = 0, type = "DIVIDER", content = "", orderIndex = blocks.size))
                 }
                 trimmed.startsWith("![") && trimmed.contains("](") && trimmed.endsWith(")") -> {
+                    flushParagraph()
                     val capIdx = trimmed.indexOf("]")
                     val caption = trimmed.substring(2, capIdx)
                     val url = trimmed.substring(capIdx + 2, trimmed.length - 1)
                     blocks.add(BlockEntity(noteId = 0, type = "IMAGE", content = url, orderIndex = blocks.size, meta = caption))
                 }
                 else -> {
-                    // Regular paragraph text
-                    blocks.add(BlockEntity(noteId = 0, type = "PARAGRAPH", content = line, orderIndex = blocks.size))
+                    // Regular paragraph text — accumulate consecutive lines
+                    paragraphBuffer.add(line)
                 }
             }
         }
+
+        flushParagraph()
 
         if (blocks.isEmpty()) {
             blocks.add(BlockEntity(noteId = 0, type = "PARAGRAPH", content = "", orderIndex = 0))
