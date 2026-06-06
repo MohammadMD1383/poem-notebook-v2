@@ -4,20 +4,30 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.BackEventCompat
 import androidx.compose.animation.*
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import kotlinx.coroutines.delay
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.util.lerp
-import androidx.activity.BackEventCompat
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.ui.predictiveback.rememberPredictiveBackState
 import com.example.ui.screens.ExplorerScreen
@@ -36,10 +46,19 @@ class MainActivity : ComponentActivity() {
 
             val canGoBack = viewModel.activeScreen != "explorer" || viewModel.currentFolderId != null
 
-            // Predictive back gesture state – tracks the swipe progress in real time.
-            val backState = rememberPredictiveBackState(
-                enabled = canGoBack,
-                onBackInvoked = {
+            val backState = rememberPredictiveBackState(enabled = canGoBack)
+
+            val completionProgress = remember { Animatable(0f) }
+            var suppressBackTransition by remember { mutableStateOf(false) }
+
+            LaunchedEffect(backState.isCommitted) {
+                if (backState.isCommitted) {
+                    completionProgress.snapTo(0f)
+                    completionProgress.animateTo(
+                        targetValue = 1f,
+                        animationSpec = tween(durationMillis = 280)
+                    )
+                    suppressBackTransition = true
                     when (viewModel.activeScreen) {
                         "explorer" -> {
                             viewModel.navigateUp()
@@ -49,110 +68,154 @@ class MainActivity : ComponentActivity() {
                         "search" -> viewModel.navigateToScreen("explorer")
                         "settings" -> viewModel.navigateToScreen("explorer")
                     }
+                    backState.reset()
+                    completionProgress.snapTo(0f)
                 }
-            )
+            }
 
-            // Poetic Custom Theme with dynamic toggle
+            LaunchedEffect(suppressBackTransition) {
+                if (suppressBackTransition) {
+                    delay(100)
+                    suppressBackTransition = false
+                }
+            }
+
             MyApplicationTheme(darkTheme = viewModel.darkTheme) {
-                // RTL / LTR layout mirroring provider
                 val layoutDirection = if (viewModel.isFarsi) LayoutDirection.Rtl else LayoutDirection.Ltr
                 CompositionLocalProvider(LocalLayoutDirection provides layoutDirection) {
                     val isRtl = layoutDirection == LayoutDirection.Rtl
 
-                    // ── Predictive-back animation parameters ────────────────────────
-                    // During a gesture the current screen scales down, translates sideways
-                    // and gains rounded corners to "reveal" the destination underneath.
                     val progress = backState.progress
                     val gestureActive = backState.isActive
+                    val committed = backState.isCommitted
+                    val inGesture = gestureActive || committed
 
-                    // The swipe direction based on the actual gesture edge:
-                    // +1 for left-edge swipe (slide right to reveal from left),
-                    // -1 for right-edge swipe (slide left to reveal from right).
-                    val swipeSign = if (backState.swipeEdge == BackEventCompat.EDGE_LEFT) 1f else -1f
-
-                    // Scale the outgoing screen down to 92 % at full gesture.
                     val gestureScale = lerp(1f, 0.92f, progress)
-
-                    // Translate the outgoing screen up to 40 % of its width.
-                    val gestureTranslationFraction = lerp(0f, swipeSign * 0.40f, progress)
-
-                    // Slightly dim the outgoing screen.
                     val gestureAlpha = lerp(1f, 0.80f, progress)
-
-                    // Corner radius grows from 0 → 28 dp as the gesture progresses.
                     val gestureCornerRadius = lerp(0f, 28f, progress)
 
-                    Box(modifier = Modifier.fillMaxSize()) {
-                        AnimatedContent(
-                            targetState = viewModel.activeScreen,
-                            modifier = Modifier.graphicsLayer {
-                                if (gestureActive) {
-                                    scaleX = gestureScale
-                                    scaleY = gestureScale
-                                    translationX = gestureTranslationFraction * size.width
-                                    alpha = gestureAlpha
-                                    shape = RoundedCornerShape(gestureCornerRadius.dp)
-                                    clip = true
-                                }
-                            },
-                            transitionSpec = {
-                                when {
-                                    targetState == "settings" -> {
-                                        val slideInOffset = if (isRtl) -1f else 1f
-                                        (slideInHorizontally(animationSpec = tween(350)) { (it * slideInOffset).toInt() } +
-                                                fadeIn(animationSpec = tween(250)))
-                                            .togetherWith(fadeOut(animationSpec = tween(250)))
+                    // Pre-compute the gesture shape so we can use it both for
+                    // Modifier.clip (actual draw-area clipping) and graphicsLayer visuals.
+                    val gestureShape = RoundedCornerShape(gestureCornerRadius.dp)
+
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .background(MaterialTheme.colorScheme.background)
+                    ) {
+                        // ── Layer 0: Destination screen visible underneath ──────
+                        if (inGesture && viewModel.activeScreen != "explorer") {
+                            ExplorerScreen(
+                                viewModel = viewModel,
+                                modifier = Modifier.fillMaxSize()
+                            )
+                        }
+
+                        // ── Layer 1: Current screen ────────────────────────────
+                        if (inGesture) {
+                            // During back gesture: plain Box with clip + graphicsLayer.
+                            // Modifier.clip changes the actual draw area so Layer 0 shows
+                            // through.  graphicsLayer (WITHOUT clip) only handles
+                            // translation / scale / alpha / corner rendering.
+                            Box(
+                                modifier = Modifier
+                                    .graphicsLayer {
+                                        scaleX = gestureScale
+                                        scaleY = gestureScale
+                                        alpha = gestureAlpha
+                                        if (gestureActive) {
+                                            val fingerOffset = if (backState.swipeEdge == BackEventCompat.EDGE_LEFT) {
+                                                backState.touchX
+                                            } else {
+                                                backState.touchX - size.width
+                                            }
+                                            translationX = fingerOffset / 10f
+                                        } else if (committed) {
+                                            val fraction = completionProgress.value
+                                            val committedTouchX = backState.touchX
+                                            val startOffset = if (backState.swipeEdge == BackEventCompat.EDGE_LEFT) {
+                                                committedTouchX / 10f
+                                            } else {
+                                                (committedTouchX - size.width) / 10f
+                                            }
+                                            val endOffset = if (backState.swipeEdge == BackEventCompat.EDGE_LEFT) {
+                                                size.width.toFloat()
+                                            } else {
+                                                -size.width.toFloat()
+                                            }
+                                            translationX = lerp(startOffset, endOffset, fraction)
+                                            val committedProgress = backState.progress
+                                            val currentProgress = lerp(committedProgress, 1f, fraction)
+                                            scaleX = lerp(1f, 0.92f, currentProgress)
+                                            scaleY = lerp(1f, 0.92f, currentProgress)
+                                            alpha = lerp(1f, 0.80f, currentProgress)
+                                        }
                                     }
-                                    initialState == "settings" -> {
-                                        val slideOutOffset = if (isRtl) -1f else 1f
-                                        (fadeIn(animationSpec = tween(250)))
-                                            .togetherWith(
-                                                slideOutHorizontally(animationSpec = tween(350)) { (it * slideOutOffset).toInt() } +
-                                                        fadeOut(animationSpec = tween(250))
-                                            )
+                                    .clip(gestureShape)
+                            ) {
+                                ScreenContent(viewModel = viewModel, screen = viewModel.activeScreen)
+                            }
+                        } else {
+                            // Normal animated screen transitions
+                            AnimatedContent(
+                                targetState = viewModel.activeScreen,
+                                transitionSpec = {
+                                    when {
+                                        targetState == "settings" -> {
+                                            val slideInOffset = if (isRtl) -1f else 1f
+                                            (slideInHorizontally(animationSpec = tween(350)) { (it * slideInOffset).toInt() } +
+                                                    fadeIn(animationSpec = tween(250)))
+                                                .togetherWith(fadeOut(animationSpec = tween(250)))
+                                        }
+                                        initialState == "settings" -> {
+                                            val slideOutOffset = if (isRtl) -1f else 1f
+                                            (fadeIn(animationSpec = tween(250)))
+                                                .togetherWith(
+                                                    slideOutHorizontally(animationSpec = tween(350)) { (it * slideOutOffset).toInt() } +
+                                                            fadeOut(animationSpec = tween(250))
+                                                )
+                                        }
+                                        targetState == "editor" || targetState == "search" -> {
+                                            (slideInHorizontally(animationSpec = tween(300)) { it } +
+                                                    fadeIn(animationSpec = tween(220)))
+                                                .togetherWith(
+                                                    slideOutHorizontally(animationSpec = tween(300)) { -it } +
+                                                            fadeOut(animationSpec = tween(220))
+                                                )
+                                        }
+                                        else -> {
+                                            (slideInHorizontally(animationSpec = tween(300)) { -it } +
+                                                    fadeIn(animationSpec = tween(220)))
+                                                .togetherWith(
+                                                    slideOutHorizontally(animationSpec = tween(300)) { it } +
+                                                            fadeOut(animationSpec = tween(220))
+                                                )
+                                        }
                                     }
-                                    targetState == "editor" || targetState == "search" -> {
-                                        (slideInHorizontally(animationSpec = tween(300)) { it } +
-                                                fadeIn(animationSpec = tween(220)))
-                                            .togetherWith(
-                                                slideOutHorizontally(animationSpec = tween(300)) { -it } +
-                                                        fadeOut(animationSpec = tween(220))
-                                            )
-                                    }
-                                    else -> {
-                                        (slideInHorizontally(animationSpec = tween(300)) { -it } +
-                                                fadeIn(animationSpec = tween(220)))
-                                            .togetherWith(
-                                                slideOutHorizontally(animationSpec = tween(300)) { it } +
-                                                        fadeOut(animationSpec = tween(220))
-                                            )
-                                    }
-                                }
-                            },
-                            label = "screen_trans"
-                        ) { screen ->
-                            val screenModifier = Modifier
-                            when (screen) {
-                                "explorer" -> {
-                                    LaunchedEffect(viewModel.currentFolderId) {
-                                        viewModel.loadCurrentFolderContents()
-                                    }
-                                    ExplorerScreen(viewModel = viewModel, modifier = screenModifier)
-                                }
-                                "editor" -> {
-                                    NoteEditorScreen(viewModel = viewModel, modifier = screenModifier)
-                                }
-                                "search" -> {
-                                    SearchScreen(viewModel = viewModel, modifier = screenModifier)
-                                }
-                                "settings" -> {
-                                    SettingsScreen(viewModel = viewModel, modifier = screenModifier)
-                                }
+                                },
+                                label = "screen_trans"
+                            ) { screen ->
+                                ScreenContent(viewModel = viewModel, screen = screen)
                             }
                         }
                     }
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun ScreenContent(viewModel: PoetryViewModel, screen: String) {
+    when (screen) {
+        "explorer" -> {
+            LaunchedEffect(viewModel.currentFolderId) {
+                viewModel.loadCurrentFolderContents()
+            }
+            ExplorerScreen(viewModel = viewModel, modifier = Modifier)
+        }
+        "editor" -> NoteEditorScreen(viewModel = viewModel, modifier = Modifier)
+        "search" -> SearchScreen(viewModel = viewModel, modifier = Modifier)
+        "settings" -> SettingsScreen(viewModel = viewModel, modifier = Modifier)
     }
 }
