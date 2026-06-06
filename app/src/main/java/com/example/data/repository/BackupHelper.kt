@@ -36,7 +36,7 @@ object BackupHelper {
             val blockDao = db.blockDao()
 
             // Read all records directly as they are list instances
-            val subFolders = folderDao.getSubFoldersFlow(null) // we need simple list, wait let's use suspend queries!
+
             val allFolders = mutableListOf<FolderEntity>()
             // To fetch all folders, let's query subfolders of all parent hierarchies.
             // A simpler clean way is to access all directories.
@@ -371,7 +371,7 @@ object BackupHelper {
 
                 val htmlContent = try {
                     file.readText(Charsets.UTF_8)
-                } catch (e: Exception) {
+                } catch (_: Exception) {
                     ""
                 }
 

@@ -19,8 +19,9 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.foundation.text.KeyboardOptions
+
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.*
 import androidx.compose.material.icons.rounded.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -34,7 +35,8 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.platform.ClipEntry
+import androidx.compose.ui.platform.LocalClipboard
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalLayoutDirection
@@ -45,8 +47,7 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.ImeAction
-import androidx.compose.ui.text.input.KeyboardType
+
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.input.OffsetMapping
 import androidx.compose.ui.text.input.TransformedText
@@ -59,6 +60,7 @@ import coil.compose.AsyncImage
 import com.example.data.database.BlockEntity
 import com.example.ui.translation.Translations
 import com.example.ui.viewmodel.PoetryViewModel
+import kotlinx.coroutines.launch
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
@@ -136,7 +138,7 @@ fun NoteEditorScreen(
                     navigationIcon = {
                         IconButton(onClick = { viewModel.navigateToScreen("explorer") }) {
                             Icon(
-                                imageVector = if (isFarsi) Icons.Rounded.ArrowForward else Icons.Rounded.ArrowBack,
+                                imageVector = if (isFarsi) Icons.AutoMirrored.Rounded.ArrowForward else Icons.AutoMirrored.Rounded.ArrowBack,
                                 contentDescription = "Back"
                             )
                         }
@@ -351,7 +353,8 @@ fun NoteEditorScreen(
             if (viewModel.isRawMarkdownPreview) {
                 // Raw Markdown View Mode
                 val markdownCode = viewModel.getAsMarkdownString()
-                val clipboard = LocalClipboardManager.current
+                val clipboard = LocalClipboard.current
+                val coroutineScope = rememberCoroutineScope()
                 Column(
                     modifier = Modifier
                         .fillMaxSize()
@@ -369,7 +372,9 @@ fun NoteEditorScreen(
                             color = MaterialTheme.colorScheme.secondary
                         )
                         IconButton(onClick = {
-                            clipboard.setText(AnnotatedString(markdownCode))
+                            coroutineScope.launch {
+                                clipboard.setClipEntry(ClipEntry(android.content.ClipData.newPlainText("Markdown Content", markdownCode)))
+                            }
                             Toast.makeText(context, Translations.get("copied_to_clipboard", isFarsi), Toast.LENGTH_SHORT).show()
                         }) {
                             Icon(Icons.Rounded.ContentCopy, contentDescription = "Copy Markdown Content")
@@ -789,7 +794,7 @@ fun NoteEditorScreen(
                                                 ),
                                                 modifier = Modifier.size(32.dp)
                                             ) {
-                                                Icon(Icons.Rounded.AlignHorizontalRight, contentDescription = null, modifier = Modifier.size(18.dp))
+                                                Icon(Icons.AutoMirrored.Rounded.AlignHorizontalRight, contentDescription = null, modifier = Modifier.size(18.dp))
                                             }
                                                 IconButton(onClick = { 
                                                     viewModel.updateBlock(activeBlockIndex, activeBlock.copy(isRtl = false))
@@ -800,7 +805,7 @@ fun NoteEditorScreen(
                                                 ),
                                                 modifier = Modifier.size(32.dp)
                                             ) {
-                                                Icon(Icons.Rounded.AlignHorizontalLeft, contentDescription = null, modifier = Modifier.size(18.dp))
+                                                Icon(Icons.AutoMirrored.Rounded.AlignHorizontalLeft, contentDescription = null, modifier = Modifier.size(18.dp))
                                                 }
                                                 IconButton(onClick = { 
                                                     viewModel.updateBlock(activeBlockIndex, activeBlock.copy(isRtl = null))
@@ -828,7 +833,7 @@ fun NoteEditorScreen(
                                                     contentColor = if (activeBlock.alignment == "LEFT") MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant
                                                 )
                                             ) {
-                                                Icon(Icons.Rounded.FormatAlignLeft, contentDescription = "Left Align", modifier = Modifier.size(18.dp))
+                                                Icon(Icons.AutoMirrored.Rounded.FormatAlignLeft, contentDescription = "Left Align", modifier = Modifier.size(18.dp))
                                             }
                                             IconButton(
                                                 onClick = {
@@ -854,7 +859,7 @@ fun NoteEditorScreen(
                                                     contentColor = if (activeBlock.alignment == "RIGHT") MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant
                                                 )
                                             ) {
-                                                Icon(Icons.Rounded.FormatAlignRight, contentDescription = "Right Align", modifier = Modifier.size(18.dp))
+                                                Icon(Icons.AutoMirrored.Rounded.FormatAlignRight, contentDescription = "Right Align", modifier = Modifier.size(18.dp))
                                             }
 
                                             VerticalDivider(modifier = Modifier.height(20.dp).padding(horizontal = 4.dp), color = MaterialTheme.colorScheme.outline)
@@ -910,7 +915,7 @@ fun NoteEditorScreen(
                                                     } else {
                                                         JSONObject(activeBlock.content)
                                                     }
-                                                } catch (e: Exception) {
+                                                } catch (_: Exception) {
                                                     JSONObject("""{"cells":[["",""],["",""]]}""")
                                                 }
                                             }
@@ -926,7 +931,7 @@ fun NoteEditorScreen(
                                                         }
                                                         list.add(rowList)
                                                     }
-                                                } catch (e: Exception) {
+                                                } catch (_: Exception) {
                                                     list.add(mutableListOf("", ""))
                                                     list.add(mutableListOf("", ""))
                                                 }
@@ -991,7 +996,7 @@ fun NoteEditorScreen(
                                                 TextButton(
                                                     onClick = {
                                                         if (rows.size > 1) {
-                                                            rows.removeLast()
+                                                            rows.removeAt(rows.lastIndex)
                                                             updateTableContent(rows)
                                                         }
                                                     },
@@ -1008,7 +1013,7 @@ fun NoteEditorScreen(
                                                     onClick = {
                                                         if (colCount > 1) {
                                                             for (row in rows) {
-                                                                row.removeLast()
+                                                                row.removeAt(row.lastIndex)
                                                             }
                                                             updateTableContent(rows)
                                                         }
@@ -1034,12 +1039,12 @@ fun NoteEditorScreen(
     // --- Block Type Selection Overlay Dialog ---
     if (showBlockSelectorMenu) {
         val blockTypes = listOf(
-            Triple("PARAGRAPH", Translations.get("paragraph", isFarsi), Icons.Rounded.Notes),
+            Triple("PARAGRAPH", Translations.get("paragraph", isFarsi), Icons.AutoMirrored.Rounded.Notes),
             Triple("H1", Translations.get("h1", isFarsi), Icons.Rounded.TextIncrease),
             Triple("H2", Translations.get("h2", isFarsi), Icons.Rounded.Title),
             Triple("H3", Translations.get("h3", isFarsi), Icons.Rounded.Subtitles),
             Triple("BULLET_LIST", Translations.get("bullet_list", isFarsi), Icons.Rounded.FormatListNumbered),
-            Triple("NUMBER_LIST", Translations.get("numbered_list", isFarsi), Icons.Rounded.FormatListBulleted),
+            Triple("NUMBER_LIST", Translations.get("numbered_list", isFarsi), Icons.AutoMirrored.Rounded.FormatListBulleted),
             Triple("BLOCKQUOTE", Translations.get("blockquote", isFarsi), Icons.Rounded.FormatQuote),
             Triple("CODE", Translations.get("code_block", isFarsi), Icons.Rounded.Terminal),
             Triple("TABLE", Translations.get("table", isFarsi), Icons.Rounded.TableChart),
@@ -1106,7 +1111,7 @@ fun NoteEditorScreen(
                             showMarkdownExportDialog = false
                         }
                     ) {
-                        Icon(Icons.Rounded.InsertDriveFile, contentDescription = null)
+                        Icon(Icons.AutoMirrored.Rounded.InsertDriveFile, contentDescription = null)
                         Spacer(modifier = Modifier.width(12.dp))
                         Text(Translations.get("export_markdown", isFarsi))
                     }
@@ -1122,7 +1127,7 @@ fun NoteEditorScreen(
                             showMarkdownExportDialog = false
                         }
                     ) {
-                        Icon(Icons.Rounded.TextSnippet, contentDescription = null)
+                        Icon(Icons.AutoMirrored.Rounded.TextSnippet, contentDescription = null)
                         Spacer(modifier = Modifier.width(12.dp))
                         Text(Translations.get("export_plain", isFarsi))
                     }
@@ -1369,7 +1374,7 @@ fun BlockCard(
                             } else {
                                 JSONObject(block.content)
                             }
-                        } catch (e: Exception) {
+                        } catch (_: Exception) {
                             JSONObject("""{"cells":[["",""],["",""]]}""")
                         }
                     }
@@ -1395,7 +1400,7 @@ fun BlockCard(
                         uri?.let {
                             // Copy custom selected original media into local app media files
                             val destFile = File(File(context.filesDir, "media"), "img_${System.currentTimeMillis()}.jpg")
-                            if (!destFile.parentFile.exists()) destFile.parentFile.mkdirs()
+                            if (destFile.parentFile?.exists() != true) destFile.parentFile?.mkdirs()
                             try {
                                 context.contentResolver.openInputStream(it)?.use { input ->
                                     FileOutputStream(destFile).use { output ->
@@ -1403,8 +1408,7 @@ fun BlockCard(
                                     }
                                 }
                                 onContentChange(destFile.absolutePath)
-                            } catch (e: Exception) {
-                                e.printStackTrace()
+                            } catch (_: Exception) {
                             }
                         }
                     }
@@ -1516,6 +1520,7 @@ fun BlockCard(
 }
 }
 
+@Suppress("unused")
 @Composable
 fun TableBlockEditor(
     tblData: JSONObject,
@@ -1536,7 +1541,7 @@ fun TableBlockEditor(
                 }
                 list.add(rowList)
             }
-        } catch (e: Exception) {
+        } catch (_: Exception) {
             // fallback structure
             list.add(mutableListOf("", ""))
             list.add(mutableListOf("", ""))
@@ -1593,6 +1598,7 @@ fun TableBlockEditor(
     }
 }
 
+@Suppress("unused")
 private fun saveTableChanges(rows: List<List<String>>, onTableDataChange: (JSONObject) -> Unit) {
     val newTbl = JSONObject()
     val cellsArray = JSONArray()
@@ -1671,6 +1677,7 @@ class BulletListVisualTransformation(private val bulletColor: Color, private val
     }
 }
 
+@Suppress("unused")
 class NumberListVisualTransformation(private val startNumStr: String, private val numberColor: Color, private val isRtl: Boolean) : VisualTransformation {
     override fun filter(text: AnnotatedString): TransformedText {
         val originalText = text.text

@@ -8,7 +8,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
-class PoetryRepository(private val db: AppDatabase) {
+class PoetryRepository(db: AppDatabase) {
     private val folderDao = db.folderDao()
     private val noteDao = db.noteDao()
     private val blockDao = db.blockDao()
@@ -179,6 +179,7 @@ class PoetryRepository(private val db: AppDatabase) {
 
     // --- Block Operations ---
 
+    @Suppress("unused")
     fun getBlocksForNoteFlow(noteId: Long): Flow<List<BlockEntity>> {
         return blockDao.getBlocksForNoteFlow(noteId)
     }

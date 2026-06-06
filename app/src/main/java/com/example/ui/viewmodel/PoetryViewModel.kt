@@ -7,24 +7,25 @@ import androidx.compose.runtime.mutableStateListOf
 import java.util.Date
 import java.util.Calendar
 import java.util.Locale
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import androidx.core.content.edit
 import com.example.data.database.AppDatabase
 import com.example.data.database.BlockEntity
 import com.example.data.database.FolderEntity
 import com.example.data.database.NoteEntity
 import com.example.data.repository.BackupHelper
 import com.example.data.repository.PoetryRepository
-import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import java.io.File
-import org.json.JSONArray
 import org.json.JSONObject
 
 class PoetryViewModel(application: Application) : AndroidViewModel(application) {
@@ -45,7 +46,7 @@ class PoetryViewModel(application: Application) : AndroidViewModel(application) 
 
     fun setDateFormat(setting: String) {
         dateFormatSetting = setting
-        prefs.edit().putString("date_format_setting", setting).apply()
+        prefs.edit { putString("date_format_setting", setting) }
     }
 
     fun formatNoteDate(timestamp: Long): String {
@@ -70,7 +71,7 @@ class PoetryViewModel(application: Application) : AndroidViewModel(application) 
 
     private fun gregorianToJalali(gy: Int, gm: Int, gd: Int): Triple<Int, Int, Int> {
         val gDaysInMonth = intArrayOf(0, 31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31)
-        var gy2 = gy
+        val gy2 = gy
         val isLeapGregorian = (gy2 % 4 == 0 && gy2 % 100 != 0) || (gy2 % 400 == 0)
         if (isLeapGregorian) {
             gDaysInMonth[2] = 29
@@ -115,18 +116,18 @@ class PoetryViewModel(application: Application) : AndroidViewModel(application) 
             "fa" -> true
             "en" -> false
             else -> {
-                java.util.Locale.getDefault().language == "fa"
+                Locale.getDefault().language == "fa"
             }
         }
     }
 
     fun setLanguage(setting: String) {
         languageSetting = setting
-        prefs.edit().putString("language_setting", setting).apply()
+        prefs.edit { putString("language_setting", setting) }
         updateIsFarsi()
     }
 
-    fun toggleLanguage() {
+    private fun toggleLanguage() {
         val next = when (languageSetting) {
             "auto" -> "en"
             "en" -> "fa"
@@ -137,7 +138,7 @@ class PoetryViewModel(application: Application) : AndroidViewModel(application) 
 
     fun toggleTheme() {
         darkTheme = !darkTheme
-        prefs.edit().putBoolean("dark_theme", darkTheme).apply()
+        prefs.edit { putBoolean("dark_theme", darkTheme) }
     }
 
     // --- Exploration State ---
@@ -156,7 +157,7 @@ class PoetryViewModel(application: Application) : AndroidViewModel(application) 
 
     fun navigateUp() {
         if (folderStackByBreadcrumbs.isNotEmpty()) {
-            folderStackByBreadcrumbs.removeLast()
+            folderStackByBreadcrumbs.removeAt(folderStackByBreadcrumbs.lastIndex)
             currentFolderId = folderStackByBreadcrumbs.lastOrNull()?.id
         } else {
             currentFolderId = null
@@ -170,7 +171,7 @@ class PoetryViewModel(application: Application) : AndroidViewModel(application) 
             currentFolderId = null
         } else if (index >= 0 && index < folderStackByBreadcrumbs.size) {
             while (folderStackByBreadcrumbs.size > index + 1) {
-                folderStackByBreadcrumbs.removeLast()
+                folderStackByBreadcrumbs.removeAt(folderStackByBreadcrumbs.lastIndex)
             }
             currentFolderId = folderStackByBreadcrumbs.last().id
         }
@@ -186,7 +187,7 @@ class PoetryViewModel(application: Application) : AndroidViewModel(application) 
     }
 
     // --- Flows for Explorer ---
-    val foldersFlow: StateFlow<List<FolderEntity>> =
+    private val foldersFlow: StateFlow<List<FolderEntity>> =
         repository.getSubFoldersFlow(null) // Dynamic flow triggers later
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
@@ -292,7 +293,7 @@ class PoetryViewModel(application: Application) : AndroidViewModel(application) 
 
     fun createNote(title: String) {
         viewModelScope.launch {
-            val farsiTitle = if (title.isBlank()) "شعر بی‌نام" else title
+            val farsiTitle = title.ifBlank { "شعر بی‌نام" }
             val noteId = repository.insertNote(farsiTitle, currentFolderId)
             openNoteForEditing(noteId)
         }
@@ -462,6 +463,7 @@ class PoetryViewModel(application: Application) : AndroidViewModel(application) 
                 sb.append(" ${firstRow.getString(c)} |")
             }
             sb.append("\n|")
+            @Suppress("UNUSED_VARIABLE")
             for (c in 0 until firstRow.length()) {
                 sb.append(" --- |")
             }
@@ -477,13 +479,13 @@ class PoetryViewModel(application: Application) : AndroidViewModel(application) 
                 sb.append("\n")
             }
             sb.toString()
-        } catch (e: Exception) {
+        } catch (_: Exception) {
             "| Error | Rendering | Table |\n|---|---|---|\n| $serialized | | |"
         }
     }
 
     // Import a markdown document as Note
-    fun importMarkdownFromText(title: String, mdString: String) {
+    private fun importMarkdownFromText(title: String, mdString: String) {
         viewModelScope.launch {
             val noteId = repository.insertNote(title, currentFolderId)
             val blocks = parseMarkdownToBlocks(mdString)
@@ -620,7 +622,6 @@ class PoetryViewModel(application: Application) : AndroidViewModel(application) 
 
     fun performSearch() {
         viewModelScope.launch {
-            val allNotes = mutableListOf<NoteEntity>()
             // Query all notes from DB
             db.noteDao().getAllNotesFlow().collect { list ->
                 val filtered = list.filter { note ->
@@ -658,7 +659,7 @@ class PoetryViewModel(application: Application) : AndroidViewModel(application) 
                             try {
                                 val regex = searchQuery.toRegex(RegexOption.IGNORE_CASE)
                                 regex.containsMatchIn(text)
-                            } catch (e: Exception) {
+                            } catch (_: Exception) {
                                 text.contains(searchQuery, ignoreCase = true)
                             }
                         } else {
@@ -672,7 +673,7 @@ class PoetryViewModel(application: Application) : AndroidViewModel(application) 
                     val matchesBlocks = blocksGroup.any { b ->
                         when (b.type) {
                             "IMAGE" -> {
-                                searchInCaptions && b.meta != null && matcher(b.meta!!)
+                                searchInCaptions && b.meta != null && matcher(b.meta)
                             }
                             else -> {
                                 searchInContent && matcher(b.content)
@@ -694,7 +695,7 @@ class PoetryViewModel(application: Application) : AndroidViewModel(application) 
                             try {
                                 val regex = searchQuery.toRegex(RegexOption.IGNORE_CASE)
                                 regex.containsMatchIn(text)
-                            } catch (e: Exception) {
+                            } catch (_: Exception) {
                                 text.contains(searchQuery, ignoreCase = true)
                             }
                         } else {
@@ -708,8 +709,8 @@ class PoetryViewModel(application: Application) : AndroidViewModel(application) 
                         var isMatch = false
 
                         if (b.type == "IMAGE") {
-                            if (searchInCaptions && b.meta != null && matcher(b.meta!!)) {
-                                matchText = b.meta!!
+                            if (searchInCaptions && b.meta != null && matcher(b.meta)) {
+                                matchText = b.meta ?: ""
                                 isMatch = true
                             }
                         } else {
@@ -738,7 +739,7 @@ class PoetryViewModel(application: Application) : AndroidViewModel(application) 
                                     } else {
                                         snippet = matchText.take(80)
                                     }
-                                } catch (e: Exception) {
+                                } catch (_: Exception) {
                                     snippet = matchText.take(80)
                                 }
                             } else {
@@ -780,12 +781,12 @@ class PoetryViewModel(application: Application) : AndroidViewModel(application) 
     }
 
     // --- Secret Prune All Data ---
-    var settingsTapCount by mutableStateOf(0)
+    var settingsTapCount by mutableIntStateOf(0)
         private set
     var showPruneDialog by mutableStateOf(false)
         private set
     var pruneConfirmText by mutableStateOf("")
-    private var lastSettingsTapTime by mutableStateOf(0L)
+    private var lastSettingsTapTime by mutableLongStateOf(0L)
 
     fun onSettingsTitleTap() {
         val now = System.currentTimeMillis()

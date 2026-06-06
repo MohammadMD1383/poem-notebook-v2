@@ -1,6 +1,5 @@
 package com.example.ui.screens
 
-import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -11,6 +10,8 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowLeft
+import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.rounded.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -105,7 +106,7 @@ fun SearchScreen(
                 navigationIcon = {
                     IconButton(onClick = { viewModel.navigateToScreen("explorer") }) {
                         Icon(
-                            imageVector = if (isFarsi) Icons.Rounded.KeyboardArrowRight else Icons.Rounded.KeyboardArrowLeft,
+                            imageVector = if (isFarsi) Icons.AutoMirrored.Rounded.KeyboardArrowRight else Icons.AutoMirrored.Rounded.KeyboardArrowLeft,
                             contentDescription = "Back"
                         )
                     }
@@ -241,7 +242,7 @@ fun SearchScreen(
                             selected = viewModel.searchTypeFilter.isNotBlank() && viewModel.searchTypeFilter != "ALL",
                             onClick = { showTypeMenu = true },
                             label = {
-                                val typeLabel = if (viewModel.searchTypeFilter.isBlank()) "ALL" else viewModel.searchTypeFilter
+                                val typeLabel = viewModel.searchTypeFilter.ifBlank { "ALL" }
                                 Text("${Translations.get("filter_by_type", isFarsi)} : $typeLabel", fontSize = 11.sp)
                             },
                             leadingIcon = { Icon(Icons.Rounded.FilterList, contentDescription = null, modifier = Modifier.size(14.dp)) },
@@ -407,7 +408,7 @@ fun SearchScreen(
 
     // Interactive Deep Folder Navigator Selection Dialog
     if (showFolderSelectorDialog) {
-        var dialogCurrentFolderId by remember { mutableStateOf<Long?>(viewModel.searchFolderFilter) }
+        var dialogCurrentFolderId by remember { mutableStateOf(viewModel.searchFolderFilter) }
 
         // Path of folders leading from root down to dialogCurrentFolderId
         val parentPath = remember(dialogCurrentFolderId, allFolders) {
@@ -710,7 +711,7 @@ fun HighlightedText(
                     if (lastIndex < text.length) {
                         append(text.substring(lastIndex))
                     }
-                } catch (e: Exception) {
+                } catch (_: Exception) {
                     // Fallback to normal text in case of invalid regex or error
                     append(text)
                 }

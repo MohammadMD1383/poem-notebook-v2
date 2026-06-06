@@ -27,7 +27,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -38,8 +37,7 @@ import com.example.data.database.FolderEntity
 import com.example.data.database.NoteEntity
 import com.example.ui.translation.Translations
 import com.example.ui.viewmodel.PoetryViewModel
-import java.text.SimpleDateFormat
-import java.util.*
+import androidx.compose.material.icons.automirrored.rounded.*
 
 @OptIn(ExperimentalLayoutApi::class, ExperimentalFoundationApi::class, ExperimentalMaterial3Api::class)
 @Composable
@@ -68,8 +66,6 @@ fun ExplorerScreen(
     var showRenameNoteDialog by remember { mutableStateOf(false) }
     var noteRenameTitle by remember { mutableStateOf("") }
     var showMoveNoteDialog by remember { mutableStateOf(false) }
-
-    val context = LocalContext.current
 
     Scaffold(
         modifier = modifier.testTag("explorer_screen"),
@@ -202,7 +198,7 @@ fun ExplorerScreen(
 
                 val fabRotation by androidx.compose.animation.core.animateFloatAsState(
                     targetValue = if (isFabMenuExpanded) 135f else 0f,
-                    animationSpec = androidx.compose.animation.core.spring(
+                    animationSpec = spring(
                         stiffness = androidx.compose.animation.core.Spring.StiffnessMediumLow
                     ),
                     label = "fab_rotation"
@@ -589,7 +585,7 @@ fun ExplorerScreen(
                             showMoveNoteDialog = true
                         }
                     ) {
-                        Icon(Icons.Rounded.DriveFileMove, contentDescription = null)
+                        Icon(Icons.AutoMirrored.Rounded.DriveFileMove, contentDescription = null)
                         Spacer(modifier = Modifier.width(8.dp))
                         Text(Translations.get("move", isFarsi))
                     }
@@ -654,7 +650,7 @@ fun ExplorerScreen(
     if (showMoveNoteDialog && selectedNoteForActions != null) {
         val note = selectedNoteForActions!!
         // Starts at the note's current folder
-        var dialogCurrentFolderId by remember { mutableStateOf<Long?>(note.folderId) }
+        var dialogCurrentFolderId by remember { mutableStateOf(note.folderId) }
         val allFolders by viewModel.allFoldersFlow.collectAsState()
 
         // Path of folders leading from root down to dialogCurrentFolderId
@@ -1028,7 +1024,7 @@ fun Breadcrumbs(
 
         stack.forEachIndexed { index, folder ->
             Icon(
-                imageVector = if (isFarsi) Icons.Rounded.KeyboardArrowLeft else Icons.Rounded.KeyboardArrowRight,
+                imageVector = if (isFarsi) Icons.AutoMirrored.Rounded.KeyboardArrowLeft else Icons.AutoMirrored.Rounded.KeyboardArrowRight,
                 contentDescription = null,
                 tint = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.5f),
                 modifier = Modifier
@@ -1071,7 +1067,7 @@ fun FolderCard(
     )
     val scale by androidx.compose.animation.core.animateFloatAsState(
         targetValue = if (isVisible) 1f else 0.93f,
-        animationSpec = androidx.compose.animation.core.spring(
+        animationSpec = spring(
             dampingRatio = androidx.compose.animation.core.Spring.DampingRatioMediumBouncy,
             stiffness = androidx.compose.animation.core.Spring.StiffnessLow
         ),
@@ -1162,7 +1158,7 @@ fun NoteCard(
     )
     val scale by androidx.compose.animation.core.animateFloatAsState(
         targetValue = if (isVisible) 1f else 0.93f,
-        animationSpec = androidx.compose.animation.core.spring(
+        animationSpec = spring(
             dampingRatio = androidx.compose.animation.core.Spring.DampingRatioMediumBouncy,
             stiffness = androidx.compose.animation.core.Spring.StiffnessLow
         ),

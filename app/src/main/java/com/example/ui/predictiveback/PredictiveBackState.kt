@@ -58,8 +58,8 @@ class PredictiveBackState {
  * A composable that registers a predictive back callback on the current [androidx.activity.ComponentActivity]
  * and writes gesture progress into the returned [PredictiveBackState].
  *
- * When the gesture is committed (finger released past the threshold), [isCommitted] becomes `true`
- * and [isActive] becomes `false`. The caller should observe [isCommitted] to drive a completion
+ * When the gesture is committed (finger released past the threshold), [PredictiveBackState.isCommitted] becomes `true`
+ * and [PredictiveBackState.isActive] becomes `false`. The caller should observe [PredictiveBackState.isCommitted] to drive a completion
  * animation and then perform navigation + [PredictiveBackState.reset].
  *
  * @param enabled When false the back gesture is not intercepted.

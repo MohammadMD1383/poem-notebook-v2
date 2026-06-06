@@ -21,6 +21,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import kotlinx.coroutines.delay
+import kotlin.time.Duration.Companion.milliseconds
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.graphicsLayer
@@ -75,7 +76,7 @@ class MainActivity : ComponentActivity() {
 
             LaunchedEffect(suppressBackTransition) {
                 if (suppressBackTransition) {
-                    delay(100)
+                    delay(100.milliseconds)
                     suppressBackTransition = false
                 }
             }
@@ -130,7 +131,7 @@ class MainActivity : ComponentActivity() {
                                                 backState.touchX - size.width
                                             }
                                             translationX = fingerOffset / 10f
-                                        } else if (committed) {
+                                        } else {
                                             val fraction = completionProgress.value
                                             val committedTouchX = backState.touchX
                                             val startOffset = if (backState.swipeEdge == BackEventCompat.EDGE_LEFT) {
@@ -139,9 +140,9 @@ class MainActivity : ComponentActivity() {
                                                 (committedTouchX - size.width) / 10f
                                             }
                                             val endOffset = if (backState.swipeEdge == BackEventCompat.EDGE_LEFT) {
-                                                size.width.toFloat()
+                                                size.width
                                             } else {
-                                                -size.width.toFloat()
+                                                -size.width
                                             }
                                             translationX = lerp(startOffset, endOffset, fraction)
                                             val committedProgress = backState.progress
