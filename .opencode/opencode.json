@@ -6,7 +6,7 @@
     "android_studio": {
       "enabled": true,
       "type": "remote",
-      "url": "http://127.0.0.1:64342/stream",
+      "url": "http://127.0.0.1:64342/stream"
     }
   },
   "permission": {
