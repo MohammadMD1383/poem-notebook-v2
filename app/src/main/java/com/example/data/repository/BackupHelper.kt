@@ -395,6 +395,14 @@ object BackupHelper {
     private fun convertHtmlToMarkdown(htmlInput: String): String {
         var html = htmlInput
 
+        // Decode common HTML entities
+        html = html.replace("&nbsp;", " ")
+        html = html.replace("&amp;", "&")
+        html = html.replace("&lt;", "<")
+        html = html.replace("&gt;", ">")
+        html = html.replace("&quot;", "\"")
+        html = html.replace("&#39;", "'")
+
         // Replace <hr> tags
         html = html.replace(Regex("<hr\\s*/?>", RegexOption.IGNORE_CASE), "\n---\n")
 
