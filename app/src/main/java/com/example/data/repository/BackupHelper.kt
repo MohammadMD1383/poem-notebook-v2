@@ -18,6 +18,11 @@ import java.util.zip.ZipOutputStream
 
 object BackupHelper {
 
+    private data class HtmlConversionResult(
+        val markdown: String,
+        val alignments: List<String?>
+    )
+
     suspend fun exportToZip(context: Context, db: AppDatabase): File? = withContext(Dispatchers.IO) {
         try {
             val cacheDir = context.cacheDir
@@ -108,6 +113,7 @@ object BackupHelper {
                 bJson.put("orderIndex", b.orderIndex)
                 bJson.put("isRtl", b.isRtl ?: JSONObject.NULL)
                 bJson.put("meta", b.meta ?: JSONObject.NULL)
+                bJson.put("alignment", b.alignment ?: JSONObject.NULL)
                 blocksArray.put(bJson)
             }
             jsonRoot.put("blocks", blocksArray)
@@ -234,8 +240,9 @@ object BackupHelper {
                 val orderIndex = bObj.getInt("orderIndex")
                 val isRtl = if (bObj.isNull("isRtl")) null else bObj.getBoolean("isRtl")
                 val meta = if (bObj.isNull("meta")) null else bObj.getString("meta")
+                val alignment = if (bObj.isNull("alignment")) null else bObj.getString("alignment")
 
-                blockDao.insertBlock(BlockEntity(id = id, noteId = noteId, type = type, content = content, orderIndex = orderIndex, isRtl = isRtl, meta = meta))
+                blockDao.insertBlock(BlockEntity(id = id, noteId = noteId, type = type, content = content, orderIndex = orderIndex, isRtl = isRtl, meta = meta, alignment = alignment))
             }
 
             // 4. Move media files to files/media folder
@@ -369,10 +376,10 @@ object BackupHelper {
                 }
 
                 // Convert HTML from rich editor to Markdown
-                val md = convertHtmlToMarkdown(htmlContent)
+                val conversionResult = convertHtmlToMarkdown(htmlContent)
 
                 // Parse standard markdown into styled Blocks
-                val blocks = parseMarkdownToBlocksForNote(md)
+                val blocks = parseMarkdownToBlocksForNote(conversionResult.markdown, conversionResult.alignments)
 
                 // Save Note
                 val noteId = noteDao.insertNote(NoteEntity(
@@ -392,7 +399,27 @@ object BackupHelper {
         }
     }
 
-    private fun convertHtmlToMarkdown(htmlInput: String): String {
+    private fun extractAlignmentsFromHtml(html: String): List<String?> {
+        val alignments = mutableListOf<String?>()
+        val blockTagRegex = Regex(
+            """<(div|p|h[1-6]|blockquote|li)(\s[^>]*)?/?>""",
+            RegexOption.IGNORE_CASE
+        )
+        val styleAlignRegex = Regex(
+            """text-align\s*:\s*(center|left|right)""",
+            RegexOption.IGNORE_CASE
+        )
+
+        for (match in blockTagRegex.findAll(html)) {
+            val attributes = match.groups[2]?.value ?: ""
+            val alignment = styleAlignRegex.find(attributes)?.groups?.get(1)?.value?.uppercase()
+            alignments.add(alignment)
+        }
+        return alignments
+    }
+
+    private fun convertHtmlToMarkdown(htmlInput: String): HtmlConversionResult {
+        val alignments = extractAlignmentsFromHtml(htmlInput)
         var html = htmlInput
 
         // Decode common HTML entities
@@ -450,16 +477,24 @@ object BackupHelper {
 
         // Normalize spacing
         val finalLines = html.lines().map { it.trim() }.filter { it.isNotEmpty() }
-        return finalLines.joinToString("\n")
+        return HtmlConversionResult(
+            markdown = finalLines.joinToString("\n"),
+            alignments = alignments
+        )
     }
 
-    private fun parseMarkdownToBlocksForNote(md: String): List<BlockEntity> {
+    private fun parseMarkdownToBlocksForNote(md: String, alignments: List<String?> = emptyList()): List<BlockEntity> {
         val lines = md.lines()
         val blocks = mutableListOf<BlockEntity>()
         var inCode = false
         var codeContent = java.lang.StringBuilder()
         var codeLang = ""
         val paragraphBuffer = mutableListOf<String>()
+        var alignmentIdx = 0
+
+        fun nextAlignment(): String? {
+            return if (alignmentIdx < alignments.size) alignments[alignmentIdx++] else null
+        }
 
         fun flushParagraph() {
             if (paragraphBuffer.isNotEmpty()) {
@@ -468,7 +503,8 @@ object BackupHelper {
                         noteId = 0,
                         type = "PARAGRAPH",
                         content = paragraphBuffer.joinToString("\n"),
-                        orderIndex = blocks.size
+                        orderIndex = blocks.size,
+                        alignment = nextAlignment()
                     )
                 )
                 paragraphBuffer.clear()
@@ -512,30 +548,30 @@ object BackupHelper {
             when {
                 trimmed.startsWith("# ") -> {
                     flushParagraph()
-                    blocks.add(BlockEntity(noteId = 0, type = "H1", content = trimmed.substring(2).trim(), orderIndex = blocks.size))
+                    blocks.add(BlockEntity(noteId = 0, type = "H1", content = trimmed.substring(2).trim(), orderIndex = blocks.size, alignment = nextAlignment()))
                 }
                 trimmed.startsWith("## ") -> {
                     flushParagraph()
-                    blocks.add(BlockEntity(noteId = 0, type = "H2", content = trimmed.substring(3).trim(), orderIndex = blocks.size))
+                    blocks.add(BlockEntity(noteId = 0, type = "H2", content = trimmed.substring(3).trim(), orderIndex = blocks.size, alignment = nextAlignment()))
                 }
                 trimmed.startsWith("### ") -> {
                     flushParagraph()
-                    blocks.add(BlockEntity(noteId = 0, type = "H3", content = trimmed.substring(4).trim(), orderIndex = blocks.size))
+                    blocks.add(BlockEntity(noteId = 0, type = "H3", content = trimmed.substring(4).trim(), orderIndex = blocks.size, alignment = nextAlignment()))
                 }
                 trimmed.startsWith("> ") -> {
                     flushParagraph()
-                    blocks.add(BlockEntity(noteId = 0, type = "BLOCKQUOTE", content = trimmed.substring(2).trim(), orderIndex = blocks.size))
+                    blocks.add(BlockEntity(noteId = 0, type = "BLOCKQUOTE", content = trimmed.substring(2).trim(), orderIndex = blocks.size, alignment = nextAlignment()))
                 }
                 trimmed.startsWith("* ") || trimmed.startsWith("- ") -> {
                     flushParagraph()
-                    blocks.add(BlockEntity(noteId = 0, type = "BULLET_LIST", content = trimmed.substring(2).trim(), orderIndex = blocks.size))
+                    blocks.add(BlockEntity(noteId = 0, type = "BULLET_LIST", content = trimmed.substring(2).trim(), orderIndex = blocks.size, alignment = nextAlignment()))
                 }
                 trimmed.firstOrNull()?.isDigit() == true && trimmed.contains(". ") -> {
                     flushParagraph()
                     val dotIdx = trimmed.indexOf(". ")
                     val num = trimmed.substring(0, dotIdx).trim()
                     val text = trimmed.substring(dotIdx + 2).trim()
-                    blocks.add(BlockEntity(noteId = 0, type = "NUMBER_LIST", content = text, orderIndex = blocks.size, meta = num))
+                    blocks.add(BlockEntity(noteId = 0, type = "NUMBER_LIST", content = text, orderIndex = blocks.size, meta = num, alignment = nextAlignment()))
                 }
                 trimmed == "---" || trimmed == "***" -> {
                     flushParagraph()
