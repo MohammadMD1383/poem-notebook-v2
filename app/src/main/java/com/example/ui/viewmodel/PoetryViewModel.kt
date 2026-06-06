@@ -779,6 +779,50 @@ class PoetryViewModel(application: Application) : AndroidViewModel(application) 
         }
     }
 
+    // --- Secret Prune All Data ---
+    var settingsTapCount by mutableStateOf(0)
+        private set
+    var showPruneDialog by mutableStateOf(false)
+        private set
+    var pruneConfirmText by mutableStateOf("")
+    private var lastSettingsTapTime by mutableStateOf(0L)
+
+    fun onSettingsTitleTap() {
+        val now = System.currentTimeMillis()
+        if (now - lastSettingsTapTime > 2000) {
+            settingsTapCount = 0
+        }
+        lastSettingsTapTime = now
+        settingsTapCount++
+        if (settingsTapCount >= 7) {
+            settingsTapCount = 0
+            showPruneDialog = true
+        }
+    }
+
+    fun dismissPruneDialog() {
+        showPruneDialog = false
+        pruneConfirmText = ""
+    }
+
+    fun pruneAllData(onComplete: (Boolean) -> Unit) {
+        viewModelScope.launch {
+            kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                db.clearAllTables()
+            }
+            // Reset navigation state
+            currentFolderId = null
+            folderStackByBreadcrumbs.clear()
+            activeNote = null
+            editorBlocks = emptyList()
+            activeScreen = "explorer"
+            loadCurrentFolderContents()
+            showPruneDialog = false
+            pruneConfirmText = ""
+            onComplete(true)
+        }
+    }
+
     // --- ZIP Archiving Exports / Imports ---
     var backupStatusMessage by mutableStateOf("")
 

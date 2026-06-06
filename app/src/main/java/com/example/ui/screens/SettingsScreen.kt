@@ -131,11 +131,71 @@ fun SettingsScreen(
         }
     }
 
+    // Secret Prune All Data Dialog
+    if (viewModel.showPruneDialog) {
+        AlertDialog(
+            onDismissRequest = { viewModel.dismissPruneDialog() },
+            title = {
+                Text(
+                    text = Translations.get("prune_all_data", isFarsi),
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.error
+                )
+            },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Text(
+                        text = Translations.get("prune_warning", isFarsi),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                    Text(
+                        text = Translations.get("prune_confirm_hint", isFarsi),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    OutlinedTextField(
+                        value = viewModel.pruneConfirmText,
+                        onValueChange = { viewModel.pruneConfirmText = it },
+                        modifier = Modifier.fillMaxWidth(),
+                        singleLine = true,
+                        placeholder = { Text("DELETE") }
+                    )
+                }
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        viewModel.pruneAllData { success ->
+                            if (success) {
+                                Toast.makeText(context, Translations.get("prune_success", isFarsi), Toast.LENGTH_LONG).show()
+                            }
+                        }
+                    },
+                    enabled = viewModel.pruneConfirmText == "DELETE",
+                    colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error)
+                ) {
+                    Text(Translations.get("prune_button", isFarsi))
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { viewModel.dismissPruneDialog() }) {
+                    Text(Translations.get("cancel", isFarsi))
+                }
+            }
+        )
+    }
+
     Scaffold(
         modifier = modifier.testTag("settings_screen"),
         topBar = {
             TopAppBar(
-                title = { Text(Translations.get("settings", isFarsi)) },
+                title = {
+                    Text(
+                        text = Translations.get("settings", isFarsi),
+                        modifier = Modifier.clickable { viewModel.onSettingsTitleTap() }
+                    )
+                },
                 navigationIcon = {
                     IconButton(onClick = { viewModel.navigateToScreen("explorer") }) {
                         Icon(

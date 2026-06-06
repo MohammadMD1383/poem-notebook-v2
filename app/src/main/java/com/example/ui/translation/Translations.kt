@@ -87,7 +87,13 @@ object Translations {
         "copy_here" to "کپی به اینجا",
         "go_up" to "یک طبقه بالا",
         "no_subfolders" to "پوشه فرعی وجود ندارد",
-        "file_browser_title" to "مرورگر فایل برای انتقال/کپی"
+        "file_browser_title" to "مرورگر فایل برای انتقال/کپی",
+        "prune_all_data" to "پاکسازی کل اطلاعات",
+        "prune_warning" to "⚠️ هشدار: این عمل تمام پوشه‌ها، یادداشت‌ها و بلاک‌ها را برای همیشه حذف می‌کند. این عمل غیرقابل بازگشت است!",
+        "prune_confirm_hint" to "برای تأیید، کلمه DELETE را تایپ کنید:",
+        "prune_button" to "پاکسازی همه اطلاعات",
+        "prune_success" to "تمام اطلاعات با موفقیت پاکسازی شد!",
+        "prune_cancelled" to "عملیات لغو شد."
     )
 
     private val en = mapOf(
@@ -176,7 +182,13 @@ object Translations {
         "copy_here" to "Copy Here",
         "go_up" to "Go Up",
         "no_subfolders" to "No subfolders",
-        "file_browser_title" to "Move or Copy Note"
+        "file_browser_title" to "Move or Copy Note",
+        "prune_all_data" to "Prune All Data",
+        "prune_warning" to "⚠️ Warning: This will permanently delete ALL folders, notes, and blocks. This action cannot be undone!",
+        "prune_confirm_hint" to "Type DELETE to confirm:",
+        "prune_button" to "Prune All Data",
+        "prune_success" to "All data has been pruned successfully!",
+        "prune_cancelled" to "Operation cancelled."
     )
 
     fun get(key: String, isFarsi: Boolean): String {
