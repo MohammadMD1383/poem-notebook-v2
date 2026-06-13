@@ -1098,43 +1098,26 @@ fun FolderCard(
                 .fillMaxWidth()
                 .padding(16.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = if (isFarsi) Arrangement.End else Arrangement.Start
         ) {
-            if (!isFarsi) {
-                Icon(
-                    imageVector = Icons.Rounded.Folder,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.size(32.dp)
-                )
-                Spacer(modifier = Modifier.width(16.dp))
-            }
+            Icon(
+                imageVector = Icons.Rounded.Folder,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.size(32.dp)
+            )
 
-            Column(
-                modifier = Modifier.weight(1f),
-                horizontalAlignment = if (isFarsi) Alignment.End else Alignment.Start
-            ) {
-                Text(
-                    text = folder.name,
-                    fontWeight = FontWeight.Bold,
-                    fontSize = 17.sp,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    textAlign = if (isFarsi) TextAlign.Right else TextAlign.Left,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
+	        Spacer(modifier = Modifier.width(16.dp))
 
-            if (isFarsi) {
-                Spacer(modifier = Modifier.width(16.dp))
-                Icon(
-                    imageVector = Icons.Rounded.Folder,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.size(32.dp)
-                )
-            }
-        }
+	        Text(
+	            text = folder.name,
+	            fontWeight = FontWeight.Bold,
+	            fontSize = 17.sp,
+	            maxLines = 1,
+	            overflow = TextOverflow.Ellipsis,
+	            textAlign = if (isFarsi) TextAlign.Right else TextAlign.Left,
+	            color = MaterialTheme.colorScheme.onSurfaceVariant
+	        )
+		}
     }
 }
 
@@ -1189,24 +1172,21 @@ fun NoteCard(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(16.dp),
-            horizontalAlignment = if (isFarsi) Alignment.End else Alignment.Start
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = if (isFarsi) Arrangement.End else Arrangement.Start
             ) {
-                if (!isFarsi) {
-                    Icon(
-                        imageVector = Icons.Rounded.Book,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.secondary,
-                        modifier = Modifier.size(24.dp)
-                    )
-                    Spacer(modifier = Modifier.width(12.dp))
-                }
+                Icon(
+                    imageVector = Icons.Rounded.Book,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.secondary,
+                    modifier = Modifier.size(24.dp)
+                )
 
-                Text(
+	            Spacer(modifier = Modifier.width(12.dp))
+
+	            Text(
                     text = note.title,
                     fontWeight = FontWeight.Bold,
                     fontSize = 18.sp,
@@ -1217,17 +1197,7 @@ fun NoteCard(
                     modifier = Modifier.weight(1f),
                     textAlign = if (isFarsi) TextAlign.Right else TextAlign.Left
                 )
-
-                if (isFarsi) {
-                    Spacer(modifier = Modifier.width(12.dp))
-                    Icon(
-                        imageVector = Icons.Rounded.Book,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.secondary,
-                        modifier = Modifier.size(24.dp)
-                    )
-                }
-            }
+			}
 
             Spacer(modifier = Modifier.height(8.dp))
 

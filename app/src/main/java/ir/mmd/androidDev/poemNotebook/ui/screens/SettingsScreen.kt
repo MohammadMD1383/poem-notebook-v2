@@ -191,13 +191,13 @@ fun SettingsScreen(
                 title = {
                     Text(
                         text = Translations.get("settings", isFarsi),
-                        modifier = Modifier.clickable { viewModel.onSettingsTitleTap() }
+                        modifier = Modifier.clickable(interactionSource = null, indication = null) { viewModel.onSettingsTitleTap() }
                     )
                 },
                 navigationIcon = {
                     IconButton(onClick = { viewModel.navigateToScreen("explorer") }) {
                         Icon(
-                            imageVector = if (isFarsi) Icons.AutoMirrored.Rounded.KeyboardArrowRight else Icons.AutoMirrored.Rounded.KeyboardArrowLeft,
+                            imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowLeft,
                             contentDescription = "Back"
                         )
                     }
