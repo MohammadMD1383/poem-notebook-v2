@@ -47,7 +47,8 @@ app/src/main/java/ir/mmd/androidDev/poemNotebook/
 ## Compose Patterns
 - **Stateful wrapper** reads from ViewModel, passes data down
 - **LazyColumn** uses `key = { "prefix_${it.id}" }` for stable keys
-- **RTL** — `CompositionLocalProvider(LocalLayoutDirection provides layoutDirection)` at root
+- **RTL** — `CompositionLocalProvider(LocalLayoutDirection provides layoutDirection)` at root. Let Compose's automatic layout direction handle child component order and layout mirroring; do not manually reverse elements or swap alignments/arrangements based on language flags (e.g., `isFarsi`).
+- **AutoMirrored Icons** — Use `Icons.AutoMirrored` icons directly (e.g. `Icons.AutoMirrored.Rounded.KeyboardArrowLeft`) instead of manually selecting left/right arrows based on language.
 - **Animations** — `animateFloatAsState` + `spring()` for card entrances
 - **Dialogs** — `AlertDialog` composed at screen level, driven by `var show*` booleans
 
