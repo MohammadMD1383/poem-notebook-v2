@@ -138,7 +138,7 @@ fun NoteEditorScreen(
                     navigationIcon = {
                         IconButton(onClick = { viewModel.navigateToScreen("explorer") }) {
                             Icon(
-                                imageVector = if (isFarsi) Icons.AutoMirrored.Rounded.ArrowForward else Icons.AutoMirrored.Rounded.ArrowBack,
+                                imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
                                 contentDescription = "Back"
                             )
                         }
