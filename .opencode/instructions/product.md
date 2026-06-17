@@ -33,7 +33,7 @@ The app serves as a personal digital notebook — offline-first, privacy-respect
 - **Hierarchical folder system** — nested folders with breadcrumb navigation
 - **Tag management** — comma-separated tags with autocomplete suggestions from existing tags
 - **Move/cuplicate notes** — full file browser with inline folder creation during move operations
-- **Rename notes and folders** — long-press context menus for all CRUD operations
+- **Rename notes and folders** — three-dots action menus for all CRUD operations
 
 ### Search
 - **Full-text search** across titles, block content, image captions, and tags
