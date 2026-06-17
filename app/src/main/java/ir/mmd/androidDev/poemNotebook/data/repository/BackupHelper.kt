@@ -84,6 +84,7 @@ object BackupHelper {
                 fJson.put("id", f.id)
                 fJson.put("name", f.name)
                 fJson.put("parentId", f.parentId ?: JSONObject.NULL)
+                fJson.put("orderIndex", f.orderIndex)
                 fJson.put("createdAt", f.createdAt)
                 fJson.put("updatedAt", f.updatedAt)
                 foldersArray.put(fJson)
@@ -96,6 +97,7 @@ object BackupHelper {
                 nJson.put("id", n.id)
                 nJson.put("title", n.title)
                 nJson.put("folderId", n.folderId ?: JSONObject.NULL)
+                nJson.put("orderIndex", n.orderIndex)
                 nJson.put("tags", n.tags)
                 nJson.put("createdAt", n.createdAt)
                 nJson.put("updatedAt", n.updatedAt)
@@ -211,10 +213,11 @@ object BackupHelper {
                 val id = fObj.getLong("id")
                 val name = fObj.getString("name")
                 val parentId = if (fObj.isNull("parentId")) null else fObj.getLong("parentId")
+                val orderIndex = fObj.optInt("orderIndex", 0)
                 val createdAt = fObj.getLong("createdAt")
                 val updatedAt = fObj.getLong("updatedAt")
 
-                folderDao.insertFolder(FolderEntity(id = id, name = name, parentId = parentId, createdAt = createdAt, updatedAt = updatedAt))
+                folderDao.insertFolder(FolderEntity(id = id, name = name, parentId = parentId, orderIndex = orderIndex, createdAt = createdAt, updatedAt = updatedAt))
             }
 
             // Insert notes
@@ -223,11 +226,12 @@ object BackupHelper {
                 val id = nObj.getLong("id")
                 val title = nObj.getString("title")
                 val folderId = if (nObj.isNull("folderId")) null else nObj.getLong("folderId")
+                val orderIndex = nObj.optInt("orderIndex", 0)
                 val tags = nObj.optString("tags", "")
                 val createdAt = nObj.getLong("createdAt")
                 val updatedAt = nObj.getLong("updatedAt")
 
-                noteDao.insertNote(NoteEntity(id = id, title = title, folderId = folderId, tags = tags, createdAt = createdAt, updatedAt = updatedAt))
+                noteDao.insertNote(NoteEntity(id = id, title = title, folderId = folderId, orderIndex = orderIndex, tags = tags, createdAt = createdAt, updatedAt = updatedAt))
             }
 
             // Insert blocks
@@ -344,7 +348,7 @@ object BackupHelper {
 
         val sortedFiles = files.sortedWith(compareBy({ getSortValue(it) }, { it.name }))
 
-        for (file in sortedFiles) {
+        for ((idx, file) in sortedFiles.withIndex()) {
             if (file.isDirectory) {
                 // It's a directory (Folder)
                 val originalName = file.name
@@ -354,6 +358,7 @@ object BackupHelper {
                 val folderId = folderDao.insertFolder(FolderEntity(
                     name = cleanName,
                     parentId = parentFolderId,
+                    orderIndex = idx,
                     createdAt = System.currentTimeMillis(),
                     updatedAt = System.currentTimeMillis()
                 ))
@@ -385,6 +390,7 @@ object BackupHelper {
                 val noteId = noteDao.insertNote(NoteEntity(
                     title = cleanTitle,
                     folderId = parentFolderId,
+                    orderIndex = idx,
                     tags = "",
                     createdAt = System.currentTimeMillis(),
                     updatedAt = System.currentTimeMillis()

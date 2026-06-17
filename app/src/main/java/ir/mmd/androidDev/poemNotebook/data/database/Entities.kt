@@ -8,6 +8,7 @@ data class FolderEntity(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
     val name: String,
     val parentId: Long? = null,
+    val orderIndex: Int = 0,
     val createdAt: Long = System.currentTimeMillis(),
     val updatedAt: Long = System.currentTimeMillis()
 )
@@ -17,6 +18,7 @@ data class NoteEntity(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
     val title: String,
     val folderId: Long? = null, // null means root folder
+    val orderIndex: Int = 0,
     val tags: String = "", // Comma-separated list, e.g. "شعر,حافظ"
     val createdAt: Long = System.currentTimeMillis(),
     val updatedAt: Long = System.currentTimeMillis()

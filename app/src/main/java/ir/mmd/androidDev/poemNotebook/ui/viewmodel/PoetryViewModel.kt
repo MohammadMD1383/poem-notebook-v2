@@ -870,6 +870,59 @@ class PoetryViewModel(application: Application) : AndroidViewModel(application) 
             onComplete(success)
         }
     }
+
+    fun reorderItems(fromIndex: Int, toIndex: Int) {
+        val mergedList = (currentFolders.map { ExplorerItem.Folder(it) } + currentNotes.map { ExplorerItem.Note(it) })
+            .sortedBy { it.orderIndex }
+            .toMutableList()
+
+        if (fromIndex !in mergedList.indices || toIndex !in mergedList.indices) return
+
+        // Swap elements in the list
+        val movedItem = mergedList.removeAt(fromIndex)
+        mergedList.add(toIndex, movedItem)
+
+        // Assign new orderIndex values sequentially based on their index in the list
+        val updatedFolders = mutableListOf<FolderEntity>()
+        val updatedNotes = mutableListOf<NoteEntity>()
+
+        mergedList.forEachIndexed { index, item ->
+            when (item) {
+                is ExplorerItem.Folder -> {
+                    updatedFolders.add(item.folder.copy(orderIndex = index))
+                }
+                is ExplorerItem.Note -> {
+                    updatedNotes.add(item.note.copy(orderIndex = index))
+                }
+            }
+        }
+
+        // Update local state immediately for optimistic UI
+        currentFolders = updatedFolders
+        currentNotes = updatedNotes
+
+        viewModelScope.launch {
+            repository.updateOrderIndices(updatedFolders, updatedNotes)
+        }
+    }
+}
+
+sealed interface ExplorerItem {
+    val id: Long
+    val orderIndex: Int
+    val parentFolderId: Long?
+
+    data class Folder(val folder: FolderEntity) : ExplorerItem {
+        override val id: Long get() = folder.id
+        override val orderIndex: Int get() = folder.orderIndex
+        override val parentFolderId: Long? get() = folder.parentId
+    }
+
+    data class Note(val note: NoteEntity) : ExplorerItem {
+        override val id: Long get() = note.id
+        override val orderIndex: Int get() = note.orderIndex
+        override val parentFolderId: Long? get() = note.folderId
+    }
 }
 
 data class SearchResultItem(

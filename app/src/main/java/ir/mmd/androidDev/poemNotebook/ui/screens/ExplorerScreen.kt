@@ -11,17 +11,32 @@ import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
+import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.lazy.LazyListItemInfo
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.zIndex
+import androidx.compose.ui.draw.shadow
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -37,6 +52,7 @@ import ir.mmd.androidDev.poemNotebook.data.database.FolderEntity
 import ir.mmd.androidDev.poemNotebook.data.database.NoteEntity
 import ir.mmd.androidDev.poemNotebook.ui.translation.Translations
 import ir.mmd.androidDev.poemNotebook.ui.viewmodel.PoetryViewModel
+import ir.mmd.androidDev.poemNotebook.ui.viewmodel.ExplorerItem
 import androidx.compose.material.icons.automirrored.rounded.*
 
 @OptIn(ExperimentalLayoutApi::class, ExperimentalFoundationApi::class, ExperimentalMaterial3Api::class)
@@ -46,6 +62,15 @@ fun ExplorerScreen(
 	modifier: Modifier = Modifier
 ) {
 	val isFarsi = viewModel.isFarsi
+	val lazyListState = rememberLazyListState()
+	val mergedItems = remember(viewModel.currentFolders, viewModel.currentNotes) {
+		val folders = viewModel.currentFolders.map { ExplorerItem.Folder(it) }
+		val notes = viewModel.currentNotes.map { ExplorerItem.Note(it) }
+		(folders + notes).sortedBy { it.orderIndex }
+	}
+	val dragDropState = rememberDragDropState(lazyListState = lazyListState) { from, to ->
+		viewModel.reorderItems(from, to)
+	}
 
 	var isFabMenuExpanded by remember { mutableStateOf(false) }
 	var showCreateFolderDialog by remember { mutableStateOf(false) }
@@ -284,50 +309,77 @@ fun ExplorerScreen(
 				}
 			} else {
 				LazyColumn(
+					state = lazyListState,
 					modifier = Modifier
 						.fillMaxSize()
 						.weight(1f)
-						.padding(horizontal = 16.dp),
+						.padding(horizontal = 16.dp)
+						.pointerInput(Unit) {
+							detectDragGesturesAfterLongPress(
+								onDragStart = { offset ->
+									dragDropState.onDragStart(offset)
+								},
+								onDrag = { change, dragAmount ->
+									change.consume()
+									dragDropState.onDrag(dragAmount)
+								},
+								onDragEnd = {
+									dragDropState.onDragEnd()
+								},
+								onDragCancel = {
+									dragDropState.onDragEnd()
+								}
+							)
+						},
 					verticalArrangement = Arrangement.spacedBy(8.dp),
 					contentPadding = PaddingValues(bottom = 80.dp, top = 8.dp)
 				) {
-					// Show Folders first
-					if (viewModel.currentFolders.isNotEmpty()) {
-						items(viewModel.currentFolders, key = { "folder_${it.id}" }) { folder ->
-							FolderCard(
-								folder = folder,
-								isFarsi = isFarsi,
-								onClick = { viewModel.navigateIntoFolder(folder) },
-								onMenuClick = {
-									selectedFolderForActions = folder
-									folderRenameName = folder.name
-									showFolderActionsMenu = true
-								}
-							)
+					itemsIndexed(mergedItems, key = { _, item ->
+						when (item) {
+							is ExplorerItem.Folder -> "folder_${item.id}"
+							is ExplorerItem.Note -> "note_${item.id}"
 						}
-					}
+					}) { index, item ->
+						val isDragged = dragDropState.draggedIndex == index
+						val itemModifier = Modifier
+							.fillMaxWidth()
+							.graphicsLayer {
+								translationY = dragDropState.dragOffsetFor(index)
+							}
+							.shadow(if (isDragged) 8.dp else 0.dp)
+							.zIndex(if (isDragged) 1f else 0f)
+							.let {
+								if (dragDropState.draggedIndex != null) it else it.animateItem()
+							}
 
-					// Divider segment if both exist
-					if (viewModel.currentFolders.isNotEmpty() && viewModel.currentNotes.isNotEmpty()) {
-						item {
-							Spacer(modifier = Modifier.height(8.dp))
-						}
-					}
-
-					// Show Notes
-					if (viewModel.currentNotes.isNotEmpty()) {
-						items(viewModel.currentNotes, key = { "note_${it.id}" }) { note ->
-							NoteCard(
-								note = note,
-								isFarsi = isFarsi,
-								formattedDate = viewModel.formatNoteDate(note.updatedAt),
-								onClick = { viewModel.openNoteForEditing(note.id) },
-								onMenuClick = {
-									selectedNoteForActions = note
-									noteRenameTitle = note.title
-									showNoteActionsMenu = true
-								}
-							)
+						when (item) {
+							is ExplorerItem.Folder -> {
+								FolderCard(
+									folder = item.folder,
+									isFarsi = isFarsi,
+									onClick = { viewModel.navigateIntoFolder(item.folder) },
+									onMenuClick = {
+										selectedFolderForActions = item.folder
+										folderRenameName = item.folder.name
+										showFolderActionsMenu = true
+									},
+									modifier = itemModifier
+								)
+							}
+							is ExplorerItem.Note -> {
+								NoteCard(
+									note = item.note,
+									isFarsi = isFarsi,
+									formattedDate = viewModel.formatNoteDate(item.note.updatedAt),
+									onClick = { viewModel.openNoteForEditing(item.note.id) },
+									onMenuClick = {
+										selectedNoteForActions = item.note
+										noteRenameTitle = item.note.title
+										showNoteActionsMenu = true
+									},
+									modifier = itemModifier
+								)
+							}
 						}
 					}
 				}
@@ -1061,7 +1113,8 @@ fun FolderCard(
 	folder: FolderEntity,
 	isFarsi: Boolean,
 	onClick: () -> Unit,
-	onMenuClick: () -> Unit
+	onMenuClick: () -> Unit,
+	modifier: Modifier = Modifier
 ) {
 	var isVisible by remember { mutableStateOf(false) }
 	LaunchedEffect(Unit) {
@@ -1082,7 +1135,7 @@ fun FolderCard(
 	)
 
 	Card(
-		modifier = Modifier
+		modifier = modifier
 			.fillMaxWidth()
 			.graphicsLayer {
 				this.alpha = alpha
@@ -1144,7 +1197,8 @@ fun NoteCard(
 	isFarsi: Boolean,
 	formattedDate: String,
 	onClick: () -> Unit,
-	onMenuClick: () -> Unit
+	onMenuClick: () -> Unit,
+	modifier: Modifier = Modifier
 ) {
 	var isVisible by remember { mutableStateOf(false) }
 	LaunchedEffect(Unit) {
@@ -1165,7 +1219,7 @@ fun NoteCard(
 	)
 
 	Card(
-		modifier = Modifier
+		modifier = modifier
 			.fillMaxWidth()
 			.graphicsLayer {
 				this.alpha = alpha
@@ -1256,5 +1310,125 @@ fun NoteCard(
 				}
 			}
 		}
+	}
+}
+
+@Composable
+fun rememberDragDropState(
+	lazyListState: LazyListState,
+	onMove: (Int, Int) -> Unit
+): DragDropState {
+	val coroutineScope = rememberCoroutineScope()
+	return remember(lazyListState, coroutineScope) {
+		DragDropState(lazyListState = lazyListState, coroutineScope = coroutineScope, onMove = onMove)
+	}
+}
+
+class DragDropState(
+	val lazyListState: LazyListState,
+	private val coroutineScope: CoroutineScope,
+	private val onMove: (Int, Int) -> Unit
+) {
+	var draggedIndex by mutableStateOf<Int?>(null)
+	var dragStartItemOffset by mutableStateOf(0)
+	var draggedSize by mutableStateOf(0)
+	var accumulatedDragY by mutableStateOf(0f)
+	var fingerY by mutableStateOf(0f)
+	private var autoScrollJob: Job? = null
+
+	fun dragOffsetFor(index: Int): Float {
+		if (index != draggedIndex) return 0f
+		val draggedInfo = lazyListState.layoutInfo.visibleItemsInfo.firstOrNull { it.index == index }
+		val desiredViewportTop = dragStartItemOffset + accumulatedDragY
+		return if (draggedInfo != null) {
+			desiredViewportTop - draggedInfo.offset
+		} else {
+			accumulatedDragY
+		}
+	}
+
+	fun onDragStart(offset: Offset) {
+		val visibleItems = lazyListState.layoutInfo.visibleItemsInfo
+		val item = visibleItems.firstOrNull {
+			val itemStart = it.offset
+			val itemEnd = it.offset + it.size
+			offset.y.toInt() in itemStart..itemEnd
+		}
+		if (item != null) {
+			draggedIndex = item.index
+			dragStartItemOffset = item.offset
+			draggedSize = item.size
+			accumulatedDragY = 0f
+			fingerY = offset.y
+			startAutoScrollJob()
+		}
+	}
+
+	fun onDrag(dragAmount: Offset) {
+		accumulatedDragY += dragAmount.y
+		fingerY += dragAmount.y
+		checkSwaps()
+	}
+
+	private fun checkSwaps() {
+		val draggedIndex = draggedIndex ?: return
+		val draggedInfo = lazyListState.layoutInfo.visibleItemsInfo.firstOrNull { it.index == draggedIndex } ?: return
+		val desiredViewportTop = dragStartItemOffset + accumulatedDragY
+		val draggedCenter = desiredViewportTop + draggedInfo.size / 2
+
+		val visibleItems = lazyListState.layoutInfo.visibleItemsInfo
+		val targetItem = visibleItems.firstOrNull { item ->
+			if (item.index == draggedIndex) return@firstOrNull false
+			draggedCenter in item.offset.toFloat()..(item.offset + item.size).toFloat()
+		}
+
+		if (targetItem != null) {
+			val from = draggedIndex
+			val to = targetItem.index
+			val scrollIndex = lazyListState.firstVisibleItemIndex
+			val scrollOffset = lazyListState.firstVisibleItemScrollOffset
+			onMove(from, to)
+			this.draggedIndex = to
+			lazyListState.requestScrollToItem(scrollIndex, scrollOffset)
+		}
+	}
+
+	private fun startAutoScrollJob() {
+		autoScrollJob?.cancel()
+		autoScrollJob = coroutineScope.launch {
+			while (draggedIndex != null) {
+				val layoutInfo = lazyListState.layoutInfo
+				val viewportStart = layoutInfo.viewportStartOffset
+				val viewportEnd = layoutInfo.viewportEndOffset
+				val threshold = 60f // pixels from edge
+
+				var scrollAmount = 0f
+				if (fingerY - viewportStart < threshold && lazyListState.canScrollBackward) {
+					val distance = (fingerY - viewportStart).coerceAtLeast(0f)
+					val factor = 1f - (distance / threshold)
+					scrollAmount = -25f * factor
+				} else if (viewportEnd - fingerY < threshold && lazyListState.canScrollForward) {
+					val distance = (viewportEnd - fingerY).coerceAtLeast(0f)
+					val factor = 1f - (distance / threshold)
+					scrollAmount = 25f * factor
+				}
+
+				if (scrollAmount != 0f) {
+					lazyListState.scrollBy(scrollAmount)
+					checkSwaps()
+				}
+				delay(16)
+			}
+		}
+	}
+
+	fun onDragEnd() {
+		autoScrollJob?.cancel()
+		autoScrollJob = null
+		draggedIndex = null
+		accumulatedDragY = 0f
+		fingerY = 0f
+		dragStartItemOffset = 0
+		draggedSize = 0
 	}
 }

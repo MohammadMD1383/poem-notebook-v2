@@ -1,5 +1,6 @@
 package ir.mmd.androidDev.poemNotebook.data.repository
 
+import androidx.room.withTransaction
 import ir.mmd.androidDev.poemNotebook.data.database.AppDatabase
 import ir.mmd.androidDev.poemNotebook.data.database.FolderEntity
 import ir.mmd.androidDev.poemNotebook.data.database.NoteEntity
@@ -8,7 +9,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
-class PoetryRepository(db: AppDatabase) {
+class PoetryRepository(private val db: AppDatabase) {
     private val folderDao = db.folderDao()
     private val noteDao = db.noteDao()
     private val blockDao = db.blockDao()
@@ -28,7 +29,12 @@ class PoetryRepository(db: AppDatabase) {
     }
 
     suspend fun insertFolder(name: String, parentId: Long?): Long = withContext(Dispatchers.IO) {
-        val folder = FolderEntity(name = name, parentId = parentId)
+        val currentSubs = folderDao.getSubFolders(parentId)
+        val currentNotes = noteDao.getNotesInFolder(parentId)
+        val maxFolderOrder = currentSubs.maxOfOrNull { it.orderIndex } ?: 0
+        val maxNoteOrder = currentNotes.maxOfOrNull { it.orderIndex } ?: 0
+        val maxOrder = maxOf(maxFolderOrder, maxNoteOrder)
+        val folder = FolderEntity(name = name, parentId = parentId, orderIndex = maxOrder + 1)
         folderDao.insertFolder(folder)
     }
 
@@ -92,7 +98,13 @@ class PoetryRepository(db: AppDatabase) {
     }
 
     suspend fun insertNote(title: String, folderId: Long?, tags: String = ""): Long = withContext(Dispatchers.IO) {
-        val note = NoteEntity(title = title, folderId = folderId, tags = tags)
+        val currentSubs = folderDao.getSubFolders(folderId)
+        val currentNotes = noteDao.getNotesInFolder(folderId)
+        val maxFolderOrder = currentSubs.maxOfOrNull { it.orderIndex } ?: 0
+        val maxNoteOrder = currentNotes.maxOfOrNull { it.orderIndex } ?: 0
+        val maxOrder = maxOf(maxFolderOrder, maxNoteOrder)
+
+        val note = NoteEntity(title = title, folderId = folderId, orderIndex = maxOrder + 1, tags = tags)
         val noteId = noteDao.insertNote(note)
         // Insert a default empty paragraph block so note has initial content
         val initialBlock = BlockEntity(
@@ -130,7 +142,13 @@ class PoetryRepository(db: AppDatabase) {
     suspend fun moveNoteToFolder(noteId: Long, targetFolderId: Long?) = withContext(Dispatchers.IO) {
         val note = noteDao.getNoteById(noteId)
         if (note != null) {
-            noteDao.updateNote(note.copy(folderId = targetFolderId, updatedAt = System.currentTimeMillis()))
+            val currentSubs = folderDao.getSubFolders(targetFolderId)
+            val currentNotes = noteDao.getNotesInFolder(targetFolderId)
+            val maxFolderOrder = currentSubs.maxOfOrNull { it.orderIndex } ?: 0
+            val maxNoteOrder = currentNotes.maxOfOrNull { it.orderIndex } ?: 0
+            val maxOrder = maxOf(maxFolderOrder, maxNoteOrder)
+
+            noteDao.updateNote(note.copy(folderId = targetFolderId, orderIndex = maxOrder + 1, updatedAt = System.currentTimeMillis()))
         }
     }
 
@@ -138,10 +156,17 @@ class PoetryRepository(db: AppDatabase) {
         val originalNote = noteDao.getNoteById(noteId) ?: return@withContext
         val originalBlocks = blockDao.getBlocksForNote(noteId)
 
+        val currentSubs = folderDao.getSubFolders(originalNote.folderId)
+        val currentNotes = noteDao.getNotesInFolder(originalNote.folderId)
+        val maxFolderOrder = currentSubs.maxOfOrNull { it.orderIndex } ?: 0
+        val maxNoteOrder = currentNotes.maxOfOrNull { it.orderIndex } ?: 0
+        val maxOrder = maxOf(maxFolderOrder, maxNoteOrder)
+
         val duplicatedNoteId = noteDao.insertNote(
             NoteEntity(
                 title = "${originalNote.title} (کپی)",
                 folderId = originalNote.folderId,
+                orderIndex = maxOrder + 1,
                 tags = originalNote.tags
             )
         )
@@ -159,11 +184,18 @@ class PoetryRepository(db: AppDatabase) {
         val originalNote = noteDao.getNoteById(noteId) ?: return@withContext
         val originalBlocks = blockDao.getBlocksForNote(noteId)
 
+        val currentSubs = folderDao.getSubFolders(targetFolderId)
+        val currentNotes = noteDao.getNotesInFolder(targetFolderId)
+        val maxFolderOrder = currentSubs.maxOfOrNull { it.orderIndex } ?: 0
+        val maxNoteOrder = currentNotes.maxOfOrNull { it.orderIndex } ?: 0
+        val maxOrder = maxOf(maxFolderOrder, maxNoteOrder)
+
         val suffix = if (originalNote.title.endsWith(" (کپی)") || originalNote.title.contains("(Copy)")) "" else " (کپی)"
         val duplicatedNoteId = noteDao.insertNote(
             NoteEntity(
                 title = "${originalNote.title}$suffix",
                 folderId = targetFolderId,
+                orderIndex = maxOrder + 1,
                 tags = originalNote.tags
             )
         )
@@ -175,6 +207,13 @@ class PoetryRepository(db: AppDatabase) {
             block.copy(id = 0, noteId = duplicatedNoteId)
         }
         blockDao.insertBlocks(duplicatedBlocks)
+    }
+
+    suspend fun updateOrderIndices(folders: List<FolderEntity>, notes: List<NoteEntity>) = withContext(Dispatchers.IO) {
+        db.withTransaction {
+            folders.forEach { folderDao.updateFolder(it) }
+            notes.forEach { noteDao.updateNote(it) }
+        }
     }
 
     // --- Block Operations ---

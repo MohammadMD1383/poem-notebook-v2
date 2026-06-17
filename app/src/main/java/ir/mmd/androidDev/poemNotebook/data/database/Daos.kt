@@ -5,13 +5,13 @@ import kotlinx.coroutines.flow.Flow
 
 @Dao
 interface FolderDao {
-    @Query("SELECT * FROM folders ORDER BY name ASC")
+    @Query("SELECT * FROM folders ORDER BY orderIndex ASC, name ASC")
     fun getAllFoldersFlow(): Flow<List<FolderEntity>>
 
-    @Query("SELECT * FROM folders WHERE parentId IS :parentId ORDER BY name ASC")
+    @Query("SELECT * FROM folders WHERE parentId IS :parentId ORDER BY orderIndex ASC, name ASC")
     fun getSubFoldersFlow(parentId: Long?): Flow<List<FolderEntity>>
 
-    @Query("SELECT * FROM folders WHERE parentId IS :parentId ORDER BY name ASC")
+    @Query("SELECT * FROM folders WHERE parentId IS :parentId ORDER BY orderIndex ASC, name ASC")
     suspend fun getSubFolders(parentId: Long?): List<FolderEntity>
 
     @Query("SELECT * FROM folders WHERE id = :id")
@@ -29,13 +29,13 @@ interface FolderDao {
 
 @Dao
 interface NoteDao {
-    @Query("SELECT * FROM notes WHERE folderId IS :folderId ORDER BY updatedAt DESC")
+    @Query("SELECT * FROM notes WHERE folderId IS :folderId ORDER BY orderIndex ASC, updatedAt DESC")
     fun getNotesInFolderFlow(folderId: Long?): Flow<List<NoteEntity>>
 
-    @Query("SELECT * FROM notes WHERE folderId IS :folderId ORDER BY updatedAt DESC")
+    @Query("SELECT * FROM notes WHERE folderId IS :folderId ORDER BY orderIndex ASC, updatedAt DESC")
     suspend fun getNotesInFolder(folderId: Long?): List<NoteEntity>
 
-    @Query("SELECT * FROM notes ORDER BY updatedAt DESC")
+    @Query("SELECT * FROM notes ORDER BY orderIndex ASC, updatedAt DESC")
     fun getAllNotesFlow(): Flow<List<NoteEntity>>
 
     @Query("SELECT * FROM notes WHERE id = :id")
