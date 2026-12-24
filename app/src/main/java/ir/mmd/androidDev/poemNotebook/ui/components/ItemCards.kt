@@ -1,250 +1,173 @@
 package ir.mmd.androidDev.poemNotebook.ui.components
 
-import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.spring
-import androidx.compose.animation.core.tween
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Book
+import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.Folder
 import androidx.compose.material.icons.rounded.MoreVert
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
+import androidx.compose.material.icons.rounded.PushPin
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.SuggestionChip
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import ir.mmd.androidDev.poemNotebook.data.database.FolderEntity
 import ir.mmd.androidDev.poemNotebook.data.database.NoteEntity
+import ir.mmd.androidDev.poemNotebook.data.utils.DateUtils
+import ir.mmd.androidDev.poemNotebook.data.utils.Tags
+import ir.mmd.androidDev.poemNotebook.ui.theme.Accents
+import ir.mmd.androidDev.poemNotebook.ui.theme.LocalDarkTheme
+import ir.mmd.androidDev.poemNotebook.ui.translation.Translations
+
+/** "3 folders · 12 notes", leaving out what there is none of. */
+fun countsLabel(folders: Int, notes: Int, isFarsi: Boolean): String {
+    fun part(count: Int, one: String, many: String) =
+        if (count == 0) null else "$count " + Translations.get(if (count == 1) one else many, isFarsi)
+    val label = listOfNotNull(part(folders, "folder_one", "folder_many"), part(notes, "note_one", "note_many"))
+        .joinToString(" · ")
+        .ifEmpty { Translations.get("empty", isFarsi) }
+    return DateUtils.localizeDigits(label, isFarsi)
+}
 
 @Composable
 fun FolderCard(
-	folder: FolderEntity,
-	isFarsi: Boolean,
-	onClick: () -> Unit,
-	onMenuClick: () -> Unit,
-	modifier: Modifier = Modifier
+    folder: FolderEntity,
+    subFolders: Int,
+    notes: Int,
+    isFarsi: Boolean,
+    shape: Shape,
+    onClick: () -> Unit,
+    onMenuClick: () -> Unit,
+    modifier: Modifier = Modifier
 ) {
-	var isVisible by remember { mutableStateOf(false) }
-	LaunchedEffect(Unit) {
-		isVisible = true
-	}
-	val alpha by animateFloatAsState(
-		targetValue = if (isVisible) 1f else 0f,
-		animationSpec = tween(durationMillis = 300),
-		label = "fade"
-	)
-	val scale by animateFloatAsState(
-		targetValue = if (isVisible) 1f else 0.93f,
-		animationSpec = spring(
-			dampingRatio = Spring.DampingRatioMediumBouncy,
-			stiffness = Spring.StiffnessLow
-		),
-		label = "scale"
-	)
+    val dark = LocalDarkTheme.current
+    val accent = folder.color?.let(Accents::keyOf)
+    val container = accent?.let { Accents.container(it, dark) } ?: MaterialTheme.colorScheme.primaryContainer
+    val content = accent?.let { Accents.content(it, dark) } ?: MaterialTheme.colorScheme.onPrimaryContainer
 
-	Card(
-		modifier = modifier
-			.fillMaxWidth()
-			.graphicsLayer {
-				this.alpha = alpha
-				this.scaleX = scale
-				this.scaleY = scale
-			}
-			.clip(RoundedCornerShape(12.dp))
-			.clickable(onClick = onClick)
-			.testTag("folder_item_${folder.id}"),
-		colors = CardDefaults.cardColors(
-			containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f)
-		),
-		shape = RoundedCornerShape(12.dp)
-	) {
-		Row(
-			modifier = Modifier
-				.fillMaxWidth()
-				.padding(start = 16.dp, top = 8.dp, end = 8.dp, bottom = 8.dp),
-			verticalAlignment = Alignment.CenterVertically,
-		) {
-			Icon(
-				imageVector = Icons.Rounded.Folder,
-				contentDescription = null,
-				tint = MaterialTheme.colorScheme.primary,
-				modifier = Modifier.size(32.dp)
-			)
-
-			Spacer(modifier = Modifier.width(16.dp))
-
-			Text(
-				text = folder.name,
-				fontWeight = FontWeight.Bold,
-				fontSize = 17.sp,
-				maxLines = 1,
-				overflow = TextOverflow.Ellipsis,
-				textAlign = if (isFarsi) TextAlign.Right else TextAlign.Left,
-				color = MaterialTheme.colorScheme.onSurfaceVariant,
-				modifier = Modifier.weight(1f)
-			)
-
-			IconButton(
-				onClick = onMenuClick,
-				modifier = Modifier.testTag("folder_menu_${folder.id}")
-			) {
-				Icon(
-					imageVector = Icons.Rounded.MoreVert,
-					contentDescription = "Folder Actions",
-					tint = MaterialTheme.colorScheme.onSurfaceVariant
-				)
-			}
-		}
-	}
+    Surface(
+        onClick = onClick,
+        shape = shape,
+        color = MaterialTheme.colorScheme.surfaceContainer,
+        modifier = modifier
+            .fillMaxWidth()
+            .testTag("folder_item_${folder.id}")
+    ) {
+        Row(
+            modifier = Modifier.padding(start = 16.dp, top = 12.dp, bottom = 12.dp, end = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(16.dp)
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(48.dp)
+                    .background(container, RoundedCornerShape(16.dp)),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(Icons.Rounded.Folder, contentDescription = null, tint = content)
+            }
+            Column(Modifier.weight(1f)) {
+                Text(
+                    folder.name,
+                    style = MaterialTheme.typography.titleMedium.forUserText(),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Text(
+                    countsLabel(subFolders, notes, isFarsi),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+            IconButton(onClick = onMenuClick, modifier = Modifier.testTag("folder_menu_${folder.id}")) {
+                Icon(
+                    Icons.Rounded.MoreVert,
+                    contentDescription = Translations.get("more_options", isFarsi),
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        }
+    }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun NoteCard(
-	note: NoteEntity,
-	isFarsi: Boolean,
-	formattedDate: String,
-	onClick: () -> Unit,
-	onMenuClick: () -> Unit,
-	modifier: Modifier = Modifier
+    note: NoteEntity,
+    preview: String,
+    date: String,
+    isFarsi: Boolean,
+    shape: Shape,
+    onClick: () -> Unit,
+    onMenuClick: () -> Unit,
+    onTagClick: (String) -> Unit,
+    modifier: Modifier = Modifier
 ) {
-	var isVisible by remember { mutableStateOf(false) }
-	LaunchedEffect(Unit) {
-		isVisible = true
-	}
-	val alpha by animateFloatAsState(
-		targetValue = if (isVisible) 1f else 0f,
-		animationSpec = tween(durationMillis = 300),
-		label = "fade"
-	)
-	val scale by animateFloatAsState(
-		targetValue = if (isVisible) 1f else 0.93f,
-		animationSpec = spring(
-			dampingRatio = Spring.DampingRatioMediumBouncy,
-			stiffness = Spring.StiffnessLow
-		),
-		label = "scale"
-	)
-
-	Card(
-		modifier = modifier
-			.fillMaxWidth()
-			.graphicsLayer {
-				this.alpha = alpha
-				this.scaleX = scale
-				this.scaleY = scale
-			}
-			.clip(RoundedCornerShape(12.dp))
-			.clickable(onClick = onClick)
-			.testTag("note_item_${note.id}"),
-		colors = CardDefaults.cardColors(
-			containerColor = MaterialTheme.colorScheme.surface
-		),
-		shape = RoundedCornerShape(12.dp),
-		elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
-	) {
-		Column(
-			modifier = Modifier
-				.fillMaxWidth()
-				.padding(16.dp),
-		) {
-			Row(
-				modifier = Modifier.fillMaxWidth(),
-				verticalAlignment = Alignment.CenterVertically,
-			) {
-				Icon(
-					imageVector = Icons.Rounded.Book,
-					contentDescription = null,
-					tint = MaterialTheme.colorScheme.secondary,
-					modifier = Modifier.size(24.dp)
-				)
-
-				Spacer(modifier = Modifier.width(12.dp))
-
-				Text(
-					text = note.title,
-					fontWeight = FontWeight.Bold,
-					fontSize = 18.sp,
-					maxLines = 1,
-					overflow = TextOverflow.Ellipsis,
-					style = MaterialTheme.typography.titleMedium,
-					color = MaterialTheme.colorScheme.onSurface,
-					modifier = Modifier.weight(1f),
-					textAlign = if (isFarsi) TextAlign.Right else TextAlign.Left
-				)
-
-				IconButton(
-					onClick = onMenuClick,
-					modifier = Modifier.testTag("note_menu_${note.id}")
-				) {
-					Icon(
-						imageVector = Icons.Rounded.MoreVert,
-						contentDescription = "Note Actions",
-						tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f)
-					)
-				}
-			}
-
-			Spacer(modifier = Modifier.height(8.dp))
-
-			Text(
-				text = formattedDate,
-				style = MaterialTheme.typography.bodySmall,
-				color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.5f),
-				textAlign = if (isFarsi) TextAlign.Right else TextAlign.Left,
-				modifier = Modifier.fillMaxWidth()
-			)
-
-			if (note.tags.isNotBlank()) {
-				Spacer(modifier = Modifier.height(8.dp))
-				FlowRow(
-					modifier = Modifier.fillMaxWidth(),
-					horizontalArrangement = if (isFarsi) Arrangement.End else Arrangement.Start,
-					verticalArrangement = Arrangement.spacedBy(4.dp)
-				) {
-					note.tags.split(",").map { it.trim() }.filter { it.isNotEmpty() }.forEach { tag ->
-						SuggestionChip(
-							onClick = {},
-							label = { Text(tag, fontSize = 11.sp, fontWeight = FontWeight.Bold) },
-							modifier = Modifier
-								.padding(end = 4.dp)
-								.height(24.dp),
-							shape = RoundedCornerShape(16.dp)
-						)
-					}
-				}
-			}
-		}
-	}
+    val colors = MaterialTheme.colorScheme
+    Surface(
+        onClick = onClick,
+        shape = shape,
+        color = colors.surfaceContainer,
+        modifier = modifier
+            .fillMaxWidth()
+            .testTag("note_item_${note.id}")
+    ) {
+        Row(Modifier.padding(start = 20.dp, top = 16.dp, bottom = 16.dp, end = 4.dp)) {
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(
+                    note.title.ifBlank { Translations.get("untitled", isFarsi) },
+                    style = MaterialTheme.typography.titleMedium.forUserText(),
+                    color = if (note.title.isBlank()) colors.onSurfaceVariant else colors.onSurface,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                if (preview.isNotBlank()) {
+                    Text(
+                        preview,
+                        style = MaterialTheme.typography.bodyMedium.forUserText(),
+                        color = colors.onSurfaceVariant,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+                FlowRow(
+                    modifier = Modifier.padding(top = 4.dp),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                    itemVerticalAlignment = Alignment.CenterVertically
+                ) {
+                    if (note.isPinned) {
+                        Icon(Icons.Rounded.PushPin, contentDescription = Translations.get("pinned", isFarsi), tint = colors.primary, modifier = Modifier.size(16.dp))
+                    }
+                    if (note.isFavorite) {
+                        Icon(Icons.Rounded.Favorite, contentDescription = Translations.get("favorite", isFarsi), tint = colors.primary, modifier = Modifier.size(16.dp))
+                    }
+                    Text(date, style = MaterialTheme.typography.labelMedium, color = colors.onSurfaceVariant)
+                    Tags.parse(note.tags).take(4).forEach { tag -> TagChip(tag, onClick = { onTagClick(tag) }) }
+                }
+            }
+            IconButton(onClick = onMenuClick, modifier = Modifier.testTag("note_menu_${note.id}")) {
+                Icon(
+                    Icons.Rounded.MoreVert,
+                    contentDescription = Translations.get("more_options", isFarsi),
+                    tint = colors.onSurfaceVariant
+                )
+            }
+        }
+    }
 }
