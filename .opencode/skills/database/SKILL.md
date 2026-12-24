@@ -5,41 +5,48 @@ description: "Read this before editing any Room database code: entities, DAOs, q
 
 # Database Reference: Poem Notebook v2
 
-## Schema (v2)
+## Schema (v4)
 ```kotlin
 // Room DB: "poetry_notebook_db"
-// fallbackToDestructiveMigration(false) — migrations are REQUIRED for every schema change
-// addMigrations(...) must be provided in AppDatabase.Builder — NO destructive fallback allowed
+// Migrations are REQUIRED for every schema change: add them to AppDatabase.ALL_MIGRATIONS
+// NO fallbackToDestructiveMigration(), not even with (false): the argument only chooses which tables get dropped
 
 @Entity(tableName = "folders")
 data class FolderEntity(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
     val name: String,
-    val parentId: Long? = null,       // null = root
+    val parentId: Long? = null,       // null = root, indexed
+    val orderIndex: Int = 0,          // manual sorting
     val createdAt: Long,
-    val updatedAt: Long
+    val updatedAt: Long,
+    val color: Int? = null            // index into Accents.keys, null = theme default
 )
 
 @Entity(tableName = "notes")
 data class NoteEntity(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
     val title: String,
-    val folderId: Long? = null,       // null = root
-    val tags: String = "",            // comma-separated
+    val folderId: Long? = null,       // null = root, indexed
+    val orderIndex: Int = 0,
+    val tags: String = "",            // comma-separated, read and written through Tags
     val createdAt: Long,
-    val updatedAt: Long
+    val updatedAt: Long,
+    val isPinned: Boolean = false,
+    val isFavorite: Boolean = false,
+    val deletedAt: Long? = null       // null = live, otherwise when it went to the trash
 )
 
 @Entity(tableName = "blocks")
 data class BlockEntity(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
-    val noteId: Long,
-    val type: String,                 // PARAGRAPH, H1-H3, BULLET_LIST, NUMBER_LIST, BLOCKQUOTE, CODE, TABLE, IMAGE, DIVIDER
-    val content: String,
+    val noteId: Long,                 // indexed
+    val type: String,                 // see BlockType
+    val content: String,              // plain text, table JSON or image path. Never markup
     val orderIndex: Int,
     val isRtl: Boolean? = null,       // null = auto-detect
-    val meta: String? = null,         // code lang, image caption, table JSON
-    val alignment: String? = null     // LEFT, CENTER, RIGHT, null = default
+    val meta: String? = null,         // code language, caption, first list number, checklist ticks, callout tone
+    val alignment: String? = null,    // LEFT, CENTER, RIGHT, null = default
+    val spans: String? = null         // inline formatting as JSON, see SpanCodec
 )
 ```
 
@@ -47,31 +54,27 @@ data class BlockEntity(
 - **Flow for UI**: `getSubFoldersFlow(parentId)`, `getNotesInFolderFlow(folderId)` — reactive queries
 - **Suspend for one-shot**: `getFolderById(id)`, `getNoteById(id)`, `getBlocksForNote(noteId)`
 - **Batch insert**: `insertBlocks(List<BlockEntity>)` — used for block replacement
+- **Single-column updates**: `setTitle`, `setTags`, `setPinned`… Never read a `NoteEntity` and write the whole row back, that undoes changes made in between
+- **Live notes only**: every UI query filters `deletedAt IS NULL`
 - **Cascade delete**: manual in repository, not via Room `@ForeignKey`
 
 ## Repository Layer (`PoetryRepository`)
-- All DB calls wrapped in `withContext(Dispatchers.IO)`
-- Folder delete has two strategies:
-  - `deleteFolderAndCascade` — recursive delete of subfolders, notes, blocks
-  - `deleteFolderAndMoveContentsUp` — reparent children to parent folder
-- `saveBlocks(noteId, blocks)` — deletes all existing blocks, re-inserts with clean `orderIndex`
-- `duplicateNote` / `duplicateNoteToFolder` — copies note + all blocks, appends "(کپی)"
+- Multi-step writes run in `db.withTransaction { }`
+- Folder delete has two strategies: `deleteFolderAndTrashNotes` (notes go to the trash) and `deleteFolderAndMoveContentsUp`
+- `saveBlocks(noteId, blocks)` — replaces all blocks of a note in one transaction; the ViewModel calls it debounced
+- Trashed notes are removed for good after 30 days
 
 ## Backup/Restore (`BackupHelper`)
-- **Export**: traverses folder tree via `getSubFolders(parentId)`, serializes to JSON + ZIP
-- **Import (v2)**: `db.clearAllTables()` then re-inserts with original IDs (REPLACE strategy)
-- **Import (v1)**: reads HTML files, converts to markdown, parses to blocks — `clearAllTables()` first
-- All import paths start with `db.clearAllTables()` — destructive restore
+- **Format**: `backup_data.json` plus `media/` in a ZIP. Keys may be added but never renamed or removed, and added keys must be optional when reading: old backups have to stay readable
+- **Import**: the archive is read and checked completely before the database is touched. `ImportMode.REPLACE` keeps a safety copy of the current notebook, `ImportMode.MERGE` assigns new IDs
+- **Old version (v1)**: `HtmlImporter` turns its HTML files into blocks
 
 ## Known Gaps (read carefully before editing)
-1. **Migrations are mandatory** — `fallbackToDestructiveMigration(false)` is intentional; any schema change without a matching `Migration` object will crash on upgrade. Never remove or bypass this. Write and register a migration for every schema change, no exceptions.
+1. **Migrations are mandatory** — a schema change without a matching `Migration` crashes on upgrade. That is intended, wiping data is not
 2. **No `@ForeignKey`** — cascade deletes are manual in repository code
-3. **No index on `blocks.noteId`** — queries work but not optimized for large datasets
-4. **No index on `notes.folderId`** or `folders.parentId` — same issue
-5. **`saveBlocks` is delete-all + re-insert** — not incremental, potential perf issue for large notes
-6. **Table data stored as JSON string** in `BlockEntity.content` — not queryable
-7. **Tags stored as CSV string** — no join table, search is string-matching only
-8. **Backup uses `REPLACE` conflict strategy** — imports overwrite existing rows with same ID
+3. **Table data stored as JSON string** in `BlockEntity.content` — not queryable, use `TableCodec`
+4. **Tags stored as CSV string** — no join table, use `Tags`
+5. **Search reads the whole notebook into memory** (`SearchEngine`), only while the search screen is open
 
 ## When Editing Database Code
 
@@ -81,7 +84,7 @@ Every schema change **must** follow all four steps or it will corrupt/crash prod
 1. **Bump `AppDatabase.version`** — increment by 1 for each release; never skip versions.
 2. **Write a `Migration(fromVersion, toVersion)`** — use raw SQL (`ALTER TABLE`, `CREATE TABLE`, `CREATE INDEX`, etc.). Never rely on Room auto-migration alone without validating it handles existing data correctly.
 3. **Register the migration** — pass it to `Room.databaseBuilder(...).addMigrations(MIGRATION_X_Y)`. Never use `fallbackToDestructiveMigration()` or `fallbackToDestructiveMigrationFrom()`.
-4. **Test the migration** — use `MigrationTestHelper` with a pre-populated v(N-1) database and assert all existing rows survive intact.
+4. **Test the migration** — extend `MigrationTest` with a pre-populated v(N-1) database and assert all existing rows survive intact.
 
 **Non-destructive SQL patterns:**
 ```sql
@@ -108,4 +111,4 @@ CREATE INDEX IF NOT EXISTS index_blocks_noteId ON blocks(noteId);
 - Room DAOs must be `abstract` interfaces or classes
 - Use `@Query` for custom SQL; `@Insert(onConflict = REPLACE)` is standard here
 - Test with Robolectric (`@Config(sdk = [36])`) — database tests need `ApplicationProvider`
-- For `MigrationTestHelper`, use `androidx.room:room-testing` and provide schema export directory (`exportSchema = true` in `@Database`)
+- `MigrationTest` builds old databases from the exported schemas in `app/schemas`: commit the new JSON file with every version

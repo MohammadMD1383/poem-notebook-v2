@@ -24,15 +24,17 @@ The app serves as a personal digital notebook — offline-first, privacy-respect
 ## Key Features
 
 ### Core Editing
-- **Block-based WYSIWYG editor** — 11 block types: Paragraph, H1-H3, Bullet List, Numbered List, Blockquote, Code Block, Table, Image, Divider
+- **Block-based WYSIWYG editor** — 14 block types: Paragraph, Couplet, H1-H3, Bullet List, Numbered List, Checklist, Blockquote, Callout, Code Block, Table, Image, Divider
+- **Inline formatting** — bold, italic, underline, strikethrough, text color, highlight, link, code
 - **Per-block RTL/LTR/alignment controls** — automatic detection of Persian/Arabic characters with manual override
 - **Markdown preview mode** — toggle between visual editor and raw markdown code view
-- **Inline share/export** — copy as Markdown, copy as plain text, share via system intent
+- **Inline share/export** — copy as Markdown, copy as plain text, share as text, Markdown file or picture
 
 ### Organization
 - **Hierarchical folder system** — nested folders with breadcrumb navigation
 - **Tag management** — comma-separated tags with autocomplete suggestions from existing tags
 - **Move/cuplicate notes** — full file browser with inline folder creation during move operations
+- **Trash, pins, favorites, folder colors, sorting** — deleted notes can be restored for 30 days
 - **Rename notes and folders** — three-dots action menus for all CRUD operations
 
 ### Search
@@ -43,13 +45,13 @@ The app serves as a personal digital notebook — offline-first, privacy-respect
 
 ### Data Portability
 - **ZIP backup/restore** — preserves folder hierarchy, notes, tags, and media files in an unencrypted ZIP archive
-- **Old version migration** — import from Lowh-e-Anvar v1 (HTML-based format with automatic HTML-to-Markdown conversion)
+- **Old version migration** — import from Lowh-e-Anvar v1 (HTML-based format, formatting is kept)
 - **Markdown import** — create notes directly from `.md` files
 
 ### Localization & Theming
 - **Bilingual interface** — full Farsi/English translations with device-language auto-detection
 - **RTL layout** — entire UI flips direction based on language selection
-- **Custom poetic color scheme** — light (Parchment/Bronze) and dark (Midnight Cocoa) themes
+- **Custom poetic color scheme** — Parchment, Turquoise, Rose and Lapis palettes in light and dark, or wallpaper colors
 - **Persian Jalali calendar** — date display with Gregorian/Persian format toggle
 
 ### Editor Enhancements
@@ -103,7 +105,6 @@ The app serves as a personal digital notebook — offline-first, privacy-respect
 
 - Single-module Android app (no multi-module architecture yet)
 - Manual dependency injection (no Hilt/Dagger) — ViewModel instantiates repository directly
-- Room database with manual schema management (no migrations yet, `fallbackToDestructiveMigration(false)`)
+- Room database with hand-written migrations, never a destructive fallback
 - No Jetpack Navigation — manual screen switching via ViewModel state
 - Compose state management via `mutableStateOf` — not StateFlow-based UDF
-- Retrofit/Moshi dependencies present but unused — reserved for future networking features
