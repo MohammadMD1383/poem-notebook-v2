@@ -21,7 +21,7 @@
 - Code is self-documenting by naming; comments explain intent or non-obvious logic
 
 ## Code Review
-- **No automated CI/lint** in place
+- **Release CI** via GitHub Actions (`.github/workflows/release.yml`): runs unit tests, builds minified release APK, signs with `apksigner`, and publishes tagged `v*` releases with `SHA256SUMS.txt`
 - **Defensive coding**: all `catch` blocks swallow exceptions with `e.printStackTrace()` or silent ignore
 - **No TODO convention** — comments are sparse and direct
 - **State management**: `mutableStateOf` with `private set` is the standard pattern
