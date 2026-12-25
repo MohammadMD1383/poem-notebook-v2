@@ -10,68 +10,27 @@ import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.text.withStyle
 
 @Composable
 fun HighlightedText(
-	text: String,
-	query: String,
-	isRegex: Boolean,
-	modifier: Modifier = Modifier,
-	style: TextStyle = TextStyle.Default,
-	highlightColor: Color = MaterialTheme.colorScheme.secondaryContainer,
-	highlightTextColor: Color = MaterialTheme.colorScheme.onSecondaryContainer,
-	maxLines: Int = Int.MAX_VALUE,
-	overflow: TextOverflow = TextOverflow.Clip,
-	textAlign: TextAlign? = null
+    text: String,
+    ranges: List<IntRange>,
+    modifier: Modifier = Modifier,
+    style: TextStyle = TextStyle.Default,
+    color: Color = Color.Unspecified,
+    maxLines: Int = Int.MAX_VALUE
 ) {
-	val annotatedString = remember(text, query, isRegex) {
-		buildAnnotatedString {
-			if (query.isBlank()) {
-				append(text)
-			} else {
-				try {
-					val regex = if (isRegex) {
-						query.toRegex(RegexOption.IGNORE_CASE)
-					} else {
-						Regex.escape(query).toRegex(RegexOption.IGNORE_CASE)
-					}
-					val matches = regex.findAll(text)
-					var lastIndex = 0
-					for (match in matches) {
-						val range = match.range
-						if (range.first > lastIndex) {
-							append(text.substring(lastIndex, range.first))
-						}
-						withStyle(
-							SpanStyle(
-								background = highlightColor,
-								color = highlightTextColor,
-								fontWeight = FontWeight.Bold
-							)
-						) {
-							append(text.substring(range.first, range.last + 1))
-						}
-						lastIndex = range.last + 1
-					}
-					if (lastIndex < text.length) {
-						append(text.substring(lastIndex))
-					}
-				} catch (_: Exception) {
-					append(text)
-				}
-			}
-		}
-	}
-
-	Text(
-		text = annotatedString,
-		modifier = modifier,
-		style = style,
-		maxLines = maxLines,
-		overflow = overflow,
-		textAlign = textAlign
-	)
+    val highlight = SpanStyle(
+        background = MaterialTheme.colorScheme.tertiaryContainer,
+        color = MaterialTheme.colorScheme.onTertiaryContainer,
+        fontWeight = FontWeight.Bold
+    )
+    val annotated = remember(text, ranges, highlight) {
+        buildAnnotatedString {
+            append(text)
+            ranges.forEach { addStyle(highlight, it.first, (it.last + 1).coerceAtMost(text.length)) }
+        }
+    }
+    Text(annotated, modifier, color = color, style = style.forUserText(), maxLines = maxLines, overflow = TextOverflow.Ellipsis)
 }

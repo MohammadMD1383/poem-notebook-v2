@@ -1,544 +1,424 @@
 package ir.mmd.androidDev.poemNotebook.ui.screens
 
-import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.background
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.unit.sp
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowLeft
-import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.automirrored.rounded.Undo
+import androidx.compose.material.icons.rounded.CalendarMonth
+import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.DarkMode
+import androidx.compose.material.icons.rounded.Delete
+import androidx.compose.material.icons.rounded.HistoryEdu
 import androidx.compose.material.icons.rounded.Language
 import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.Restore
 import androidx.compose.material.icons.rounded.Save
-import androidx.compose.material.icons.rounded.SdCard
-import androidx.compose.material3.*
-import androidx.compose.runtime.*
+import androidx.compose.material.icons.rounded.TextFields
+import androidx.compose.material.icons.rounded.Wallpaper
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.ButtonGroupDefaults
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearWavyProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.MediumFlexibleTopAppBar
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Slider
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.ToggleButton
+import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import ir.mmd.androidDev.poemNotebook.BuildConfig
+import ir.mmd.androidDev.poemNotebook.data.repository.ImportMode
+import ir.mmd.androidDev.poemNotebook.data.utils.DateUtils
+import ir.mmd.androidDev.poemNotebook.ui.components.*
+import ir.mmd.androidDev.poemNotebook.ui.theme.AppPalette
+import ir.mmd.androidDev.poemNotebook.ui.theme.LocalDarkTheme
+import ir.mmd.androidDev.poemNotebook.ui.theme.ReaderFont
 import ir.mmd.androidDev.poemNotebook.ui.translation.Translations
+import ir.mmd.androidDev.poemNotebook.ui.utils.copyToCache
+import ir.mmd.androidDev.poemNotebook.ui.utils.writeDocument
 import ir.mmd.androidDev.poemNotebook.ui.viewmodel.PoetryViewModel
+import kotlinx.coroutines.launch
 import java.io.File
-import java.io.FileOutputStream
 
-@OptIn(ExperimentalMaterial3Api::class)
+private class PendingImport(val file: File, val isOldVersion: Boolean)
+
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-fun SettingsScreen(
-    viewModel: PoetryViewModel,
-    modifier: Modifier = Modifier
-) {
+fun SettingsScreen(viewModel: PoetryViewModel, modifier: Modifier = Modifier) {
     val isFarsi = viewModel.isFarsi
+    fun tr(key: String) = Translations.get(key, isFarsi)
     val context = LocalContext.current
-    val scrollState = rememberScrollState()
+    val scope = rememberCoroutineScope()
+    var pendingImport by remember { mutableStateOf<PendingImport?>(null) }
+    var pendingExport by remember { mutableStateOf<File?>(null) }
+    var confirmUndoRestore by remember { mutableStateOf(false) }
+    val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
 
-    // File picker for restoring ZIP backup
-    val zipRestoreLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.GetContent()
-    ) { uri ->
-        uri?.let {
-            val cacheFile = File(context.cacheDir, "temp_restore_backup.zip")
-            try {
-                // Copy selected file to cache
-                context.contentResolver.openInputStream(it)?.use { input ->
-                    FileOutputStream(cacheFile).use { output ->
-                        input.copyTo(output)
-                    }
-                }
-
-                // Trigger restore in database
-                viewModel.triggerImportBackup(context, cacheFile) { success ->
-                    if (success) {
-                        Toast.makeText(context, Translations.get("restore_success", isFarsi), Toast.LENGTH_LONG).show()
-                    } else {
-                        Toast.makeText(context, Translations.get("restore_failed", isFarsi), Toast.LENGTH_LONG).show()
-                    }
-                }
-            } catch (e: Exception) {
-                e.printStackTrace()
-                Toast.makeText(context, Translations.get("restore_failed", isFarsi), Toast.LENGTH_LONG).show()
-            }
+    @Composable
+    fun archivePicker(isOldVersion: Boolean) = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
+        if (uri != null) scope.launch {
+            val file = copyToCache(context, uri, if (isOldVersion) "temp_old_restore_backup.zip" else "temp_restore_backup.zip")
+            if (file != null) pendingImport = PendingImport(file, isOldVersion) else viewModel.showMessage(tr("file_unreadable"))
         }
     }
 
-    // File picker for restoring ZIP backup from old version
-    val oldVersionRestoreLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.GetContent()
-    ) { uri ->
-        uri?.let {
-            val cacheFile = File(context.cacheDir, "temp_old_restore_backup.zip")
-            try {
-                // Copy selected file to cache
-                context.contentResolver.openInputStream(it)?.use { input ->
-                    FileOutputStream(cacheFile).use { output ->
-                        input.copyTo(output)
-                    }
-                }
-
-                // Trigger restore in database for old version
-                viewModel.triggerImportFromOldVersion(context, cacheFile) { success ->
-                    if (success) {
-                        Toast.makeText(context, if (isFarsi) "نسخه قدیمی با موفقیت وارد شد!" else "Old version imported successfully!", Toast.LENGTH_LONG).show()
-                    } else {
-                        Toast.makeText(context, if (isFarsi) "خطا در وارد کردن نسخه قدیمی!" else "Failed to import old version database archive.", Toast.LENGTH_LONG).show()
-                    }
-                }
-            } catch (e: Exception) {
-                e.printStackTrace()
-                Toast.makeText(context, if (isFarsi) "خطا در وارد کردن نسخه قدیمی!" else "Failed to import old version database archive.", Toast.LENGTH_LONG).show()
-            }
+    val backupPicker = archivePicker(isOldVersion = false)
+    val oldVersionPicker = archivePicker(isOldVersion = true)
+    val saveBackup = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/zip")) { uri ->
+        val file = pendingExport
+        pendingExport = null
+        if (uri != null && file != null) scope.launch {
+            viewModel.showMessage(tr(if (writeDocument(context, uri, file)) "backup_success" else "backup_failed"))
+            file.delete()
         }
-    }
-
-    // State to hold the pending export zip file while the save dialog is open
-    var pendingExportZipFile by remember { mutableStateOf<File?>(null) }
-
-    // Save dialog for exporting ZIP backup
-    val saveBackupLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.CreateDocument("application/zip")
-    ) { destUri ->
-        destUri?.let { uri ->
-            val zipFile = pendingExportZipFile
-            if (zipFile != null && zipFile.exists()) {
-                try {
-                    context.contentResolver.openOutputStream(uri)?.use { output ->
-                        zipFile.inputStream().use { input ->
-                            input.copyTo(output)
-                        }
-                    }
-                    Toast.makeText(context, Translations.get("backup_success", isFarsi), Toast.LENGTH_LONG).show()
-                } catch (e: Exception) {
-                    e.printStackTrace()
-                    Toast.makeText(context, Translations.get("backup_failed", isFarsi), Toast.LENGTH_LONG).show()
-                }
-            } else {
-                Toast.makeText(context, Translations.get("backup_failed", isFarsi), Toast.LENGTH_LONG).show()
-            }
-            pendingExportZipFile = null
-        }
-    }
-
-    // Secret Prune All Data Dialog
-    if (viewModel.showPruneDialog) {
-        AlertDialog(
-            onDismissRequest = { viewModel.dismissPruneDialog() },
-            title = {
-                Text(
-                    text = Translations.get("prune_all_data", isFarsi),
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.error
-                )
-            },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Text(
-                        text = Translations.get("prune_warning", isFarsi),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurface
-                    )
-                    Text(
-                        text = Translations.get("prune_confirm_hint", isFarsi),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                    OutlinedTextField(
-                        value = viewModel.pruneConfirmText,
-                        onValueChange = { viewModel.pruneConfirmText = it },
-                        modifier = Modifier.fillMaxWidth(),
-                        singleLine = true,
-                        placeholder = { Text("DELETE") }
-                    )
-                }
-            },
-            confirmButton = {
-                Button(
-                    onClick = {
-                        viewModel.pruneAllData { success ->
-                            if (success) {
-                                Toast.makeText(context, Translations.get("prune_success", isFarsi), Toast.LENGTH_LONG).show()
-                            }
-                        }
-                    },
-                    enabled = viewModel.pruneConfirmText == "DELETE",
-                    colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error)
-                ) {
-                    Text(Translations.get("prune_button", isFarsi))
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { viewModel.dismissPruneDialog() }) {
-                    Text(Translations.get("cancel", isFarsi))
-                }
-            }
-        )
     }
 
     Scaffold(
-        modifier = modifier.testTag("settings_screen"),
+        modifier = modifier
+            .nestedScroll(scrollBehavior.nestedScrollConnection)
+            .testTag("settings_screen"),
+        containerColor = MaterialTheme.colorScheme.surface,
+        snackbarHost = { AppSnackbarHost(viewModel) },
         topBar = {
-            TopAppBar(
+            MediumFlexibleTopAppBar(
                 title = {
-                    Text(
-                        text = Translations.get("settings", isFarsi),
-                        modifier = Modifier.clickable(interactionSource = null, indication = null) { viewModel.onSettingsTitleTap() }
-                    )
+                    Text(tr("settings"), modifier = Modifier.clickable(interactionSource = null, indication = null) { viewModel.onSettingsTitleTap() })
                 },
                 navigationIcon = {
-                    IconButton(onClick = { viewModel.navigateToScreen("explorer") }) {
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowLeft,
-                            contentDescription = "Back"
-                        )
+                    IconButton(onClick = { viewModel.navigateBack() }) {
+                        Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = tr("back"))
                     }
                 },
-                colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background)
+                scrollBehavior = scrollBehavior
             )
         }
-    ) { innerPadding ->
-        var isVisible by remember { mutableStateOf(false) }
-        LaunchedEffect(Unit) {
-            isVisible = true
-        }
-        val alpha by androidx.compose.animation.core.animateFloatAsState(
-            targetValue = if (isVisible) 1f else 0f,
-            animationSpec = androidx.compose.animation.core.tween(durationMillis = 350),
-            label = "settings_fade"
-        )
-        val yOffset by androidx.compose.animation.core.animateDpAsState(
-            targetValue = if (isVisible) 0.dp else 24.dp,
-            animationSpec = androidx.compose.animation.core.spring(
-                dampingRatio = androidx.compose.animation.core.Spring.DampingRatioLowBouncy,
-                stiffness = androidx.compose.animation.core.Spring.StiffnessMediumLow
-            ),
-            label = "settings_offset"
-        )
-
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(innerPadding)
-                .background(MaterialTheme.colorScheme.background)
-                .verticalScroll(scrollState)
-                .graphicsLayer {
-                    this.alpha = alpha
-                    this.translationY = yOffset.toPx()
-                }
-                .padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp)
-        ) {
-            // Section 1: Translations/Interface Language
-            Text(
-                text = Translations.get("language", isFarsi),
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.primary
-            )
-            Card(
-                modifier = Modifier.fillMaxWidth(),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+    ) { padding ->
+        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
+            Column(
+                Modifier
+                    .widthIn(max = 720.dp)
+                    .fillMaxSize()
+                    .verticalScroll(rememberScrollState())
+                    .padding(padding)
+                    .padding(horizontal = 16.dp)
+                    .padding(bottom = 24.dp),
+                verticalArrangement = Arrangement.spacedBy(2.dp)
             ) {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(14.dp)
-                ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Icon(
-                            imageVector = Icons.Rounded.Language,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.secondary
-                        )
-                        Spacer(modifier = Modifier.width(12.dp))
-                        val currentActiveText = if (isFarsi) {
-                            "زبان فعال: " + when (viewModel.languageSetting) {
-                                "auto" -> "خودکار (سیستم)"
-                                "fa" -> "فارسی"
-                                else -> "انگلیسی"
-                            }
-                        } else {
-                            "Active Language: " + when (viewModel.languageSetting) {
-                                "auto" -> "Auto (Device)"
-                                "fa" -> "Persian"
-                                else -> "English"
-                            }
-                        }
-                        Text(
-                            text = currentActiveText,
-                            style = MaterialTheme.typography.bodyMedium,
-                            fontWeight = FontWeight.SemiBold
-                        )
-                    }
-
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        val options = listOf(
-                            Triple("auto", "Auto", "خودکار"),
-                            Triple("fa", "Persian", "فارسی"),
-                            Triple("en", "English", "English")
-                        )
-
-                        options.forEach { (optionCode, englishLabel, farsiLabel) ->
-                            val isSelected = viewModel.languageSetting == optionCode
-                            val label = if (isFarsi) farsiLabel else englishLabel
-                            val containerColor = if (isSelected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.3f)
-                            val contentColor = if (isSelected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant
-                            val borderColor = if (isSelected) MaterialTheme.colorScheme.primary else Color.Transparent
-
-                            Surface(
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .height(40.dp)
-                                    .clickable { viewModel.setLanguage(optionCode) }
-                                    .testTag("lang_chip_$optionCode"),
-                                shape = RoundedCornerShape(20.dp),
-                                color = containerColor,
-                                contentColor = contentColor,
-                                border = androidx.compose.foundation.BorderStroke(1.dp, borderColor)
-                            ) {
-                                Box(
-                                    contentAlignment = Alignment.Center,
-                                    modifier = Modifier.fillMaxSize()
-                                ) {
-                                    Text(
-                                        text = label,
-                                        fontSize = 13.sp,
-                                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal
-                                    )
-                                }
-                            }
-                        }
-                    }
+                SectionLabel(tr("appearance"))
+                SettingCard(Icons.Rounded.DarkMode, tr("theme"), isFirst = true) {
+                    Choices(
+                        listOf("system" to tr("system_mode"), "light" to tr("light_mode"), "dark" to tr("dark_mode")),
+                        viewModel.themeMode, "theme_chip"
+                    ) { viewModel.changeThemeMode(it) }
                 }
-            }
-
-            // Section 2: Colors / Theme Toggle
-            Text(
-                text = Translations.get("theme", isFarsi),
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.primary
-            )
-            Card(
-                modifier = Modifier.fillMaxWidth(),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
-            ) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(16.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(Icons.Rounded.Palette, contentDescription = null, tint = MaterialTheme.colorScheme.secondary)
-                        Spacer(modifier = Modifier.width(12.dp))
-                        Text(Translations.get("dark_mode", isFarsi))
-                    }
-                    Switch(
-                        checked = viewModel.darkTheme,
-                        onCheckedChange = { viewModel.toggleTheme() },
-                        modifier = Modifier.testTag("theme_toggle_switch")
-                    )
+                SettingCard(Icons.Rounded.Palette, tr("palette")) { PaletteChoices(viewModel) }
+                SettingCard(Icons.Rounded.Language, tr("language")) {
+                    Choices(
+                        listOf("auto" to tr("language_auto"), "fa" to "فارسی", "en" to "English"),
+                        viewModel.languageSetting, "lang_chip"
+                    ) { viewModel.setLanguage(it) }
                 }
-            }
-
-            // Section 2.5: Date Format Selection
-            Text(
-                text = if (isFarsi) "فرمت تاریخ" else "Date Format",
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.primary
-            )
-            Card(
-                modifier = Modifier.fillMaxWidth(),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
-            ) {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(14.dp)
-                ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Icon(
-                            imageVector = Icons.Rounded.Language,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.secondary
-                        )
-                        Spacer(modifier = Modifier.width(12.dp))
-                        val currentActiveFormatText = if (isFarsi) {
-                            "فرمت فعال: " + when (viewModel.dateFormatSetting) {
-                                "persian" -> "شمسی (ایرانی)"
-                                else -> "میلادی (انگلیسی)"
-                            }
-                        } else {
-                            "Active Format: " + when (viewModel.dateFormatSetting) {
-                                "persian" -> "Georgian (Persian-Hijri)"
-                                else -> "Christ (English)"
-                            }
-                        }
-                        Text(
-                            text = currentActiveFormatText,
-                            style = MaterialTheme.typography.bodyMedium,
-                            fontWeight = FontWeight.SemiBold
-                        )
-                    }
-
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        val options = listOf(
-                            Triple("persian", "Georgian (Persian-Hijri)", "شمسی (ایرانی)"),
-                            Triple("gregorian", "Christ (English)", "میلادی (انگلیسی)")
-                        )
-
-                        options.forEach { (optionCode, englishLabel, farsiLabel) ->
-                            val isSelected = viewModel.dateFormatSetting == optionCode
-                            val label = if (isFarsi) farsiLabel else englishLabel
-                            val containerColor = if (isSelected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.3f)
-                            val contentColor = if (isSelected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant
-                            val borderColor = if (isSelected) MaterialTheme.colorScheme.primary else Color.Transparent
-
-                            Surface(
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .height(40.dp)
-                                    .clickable { viewModel.setDateFormat(optionCode) }
-                                    .testTag("date_format_chip_$optionCode"),
-                                shape = RoundedCornerShape(20.dp),
-                                color = containerColor,
-                                contentColor = contentColor,
-                                border = androidx.compose.foundation.BorderStroke(1.dp, borderColor)
-                            ) {
-                                Box(
-                                    contentAlignment = Alignment.Center,
-                                    modifier = Modifier.fillMaxSize()
-                                ) {
-                                    Text(
-                                        text = label,
-                                        fontSize = 11.sp,
-                                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal
-                                    )
-                                }
-                            }
-                        }
-                    }
+                SettingCard(Icons.Rounded.CalendarMonth, tr("calendar"), isLast = true) {
+                    Choices(
+                        listOf("persian" to tr("calendar_persian"), "gregorian" to tr("calendar_gregorian")),
+                        viewModel.dateFormatSetting, "date_format_chip"
+                    ) { viewModel.setDateFormat(it) }
                 }
-            }
 
-            // Section 3: Database Portability Backup / Restore (EI-04/EI-07 Required!)
-            Text(
-                text = if (isFarsi) "مدیریت اطلاعات و پشتیبان‌گیری" else "Backup & Portability Engine",
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.primary
-            )
+                SectionLabel(tr("reading"))
+                SettingCard(Icons.Rounded.TextFields, tr("reader_font"), isFirst = true, isLast = true) { ReaderSettings(viewModel) }
 
-            Card(
-                modifier = Modifier.fillMaxWidth(),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
-            ) {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
-                    Text(
-                        text = if (isFarsi) "نسخه‌های پشتیبان کامپکت بصورت فایل ZIP رمزنگاری‌نشده صادر می‌شوند که گالری تصاویر و پوشه‌ها را کاملاً حفظ می‌کنند." else "Completely offline ZIP archive backup preserves your nested directory tree, notes, customized tags, and local copied images.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-
-                    Spacer(modifier = Modifier.height(4.dp))
-
-                    // Buttons
-                    Button(
-                        modifier = Modifier.fillMaxWidth().testTag("export_backup_btn"),
-                        onClick = {
-                            viewModel.triggerExportBackup(context) { zipFile ->
-                                if (zipFile != null && zipFile.exists()) {
-                                    pendingExportZipFile = zipFile
-                                    saveBackupLauncher.launch(zipFile.name)
-                                } else {
-                                    Toast.makeText(context, Translations.get("backup_failed", isFarsi), Toast.LENGTH_LONG).show()
-                                }
-                            }
-                        }
-                    ) {
-                        Icon(Icons.Rounded.Save, contentDescription = null)
-                        Spacer(modifier = Modifier.width(12.dp))
-                        Text(Translations.get("export_backup", isFarsi))
-                    }
-
-                    FilledTonalButton(
-                        modifier = Modifier.fillMaxWidth().testTag("import_backup_btn"),
-                        onClick = {
-                            zipRestoreLauncher.launch("application/zip")
-                        }
-                    ) {
-                        Icon(Icons.Rounded.Restore, contentDescription = null)
-                        Spacer(modifier = Modifier.width(12.dp))
-                        Text(Translations.get("import_backup", isFarsi))
-                    }
-
-                    FilledTonalButton(
-                        modifier = Modifier.fillMaxWidth().testTag("import_old_version_btn"),
-                        onClick = {
-                            oldVersionRestoreLauncher.launch("application/zip")
-                        }
-                    ) {
-                        Icon(Icons.Rounded.Restore, contentDescription = null)
-                        Spacer(modifier = Modifier.width(12.dp))
-                        Text(Translations.get("import_old_version", isFarsi))
-                    }
-                }
-            }
-
-            // Status message
-            if (viewModel.backupStatusMessage.isNotBlank()) {
-                Card(
-                    modifier = Modifier.fillMaxWidth(),
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer)
-                ) {
-                    Row(
-                        modifier = Modifier
+                SectionLabel(tr("data"))
+                AnimatedVisibility(viewModel.isBusy) {
+                    LinearWavyProgressIndicator(
+                        Modifier
                             .fillMaxWidth()
-                            .padding(12.dp),
-                        verticalAlignment = Alignment.CenterVertically
+                            .padding(vertical = 12.dp)
+                    )
+                }
+                ActionRow(Icons.Rounded.Save, tr("export_backup"), tr("export_backup_hint"), "export_backup_btn", isFirst = true, enabled = !viewModel.isBusy) {
+                    viewModel.exportBackup { file ->
+                        pendingExport = file
+                        saveBackup.launch(file.name)
+                    }
+                }
+                ActionRow(Icons.Rounded.Restore, tr("import_backup"), tr("import_backup_hint"), "import_backup_btn", enabled = !viewModel.isBusy) {
+                    backupPicker.launch("application/zip")
+                }
+                ActionRow(Icons.Rounded.HistoryEdu, tr("import_old_version"), tr("import_old_version_hint"), "import_old_version_btn", enabled = !viewModel.isBusy) {
+                    oldVersionPicker.launch("application/zip")
+                }
+                if (viewModel.hasSafetyCopy) {
+                    ActionRow(Icons.AutoMirrored.Rounded.Undo, tr("undo_restore"), tr("undo_restore_hint"), "undo_restore_btn", enabled = !viewModel.isBusy) {
+                        confirmUndoRestore = true
+                    }
+                }
+                ActionRow(Icons.Rounded.Delete, tr("trash"), tr("trash_hint"), "trash_btn", isLast = true) { viewModel.navigateToScreen("trash") }
+
+                Text(
+                    tr("app_name") + " " + DateUtils.localizeDigits(BuildConfig.VERSION_NAME, isFarsi),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(top = 24.dp)
+                )
+            }
+        }
+    }
+
+    pendingImport?.let { pending -> ImportSheet(viewModel, pending, onDismiss = { pendingImport = null }) }
+    if (confirmUndoRestore) {
+        ConfirmDialog(
+            tr("undo_restore"), tr("undo_restore_message"), tr("undo_restore"), isFarsi, destructive = false,
+            onConfirm = { viewModel.undoLastRestore() }, onDismiss = { confirmUndoRestore = false }
+        )
+    }
+    if (viewModel.showPruneDialog) PruneDialog(viewModel)
+}
+
+@Composable
+private fun SettingCard(icon: ImageVector, title: String, isFirst: Boolean = false, isLast: Boolean = false, content: @Composable () -> Unit) {
+    Surface(shape = segmentShape(isFirst, isLast), color = MaterialTheme.colorScheme.surfaceContainer, modifier = Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(horizontal = 20.dp, vertical = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                Text(title, style = MaterialTheme.typography.titleMedium)
+            }
+            content()
+        }
+    }
+}
+
+@Composable
+private fun ActionRow(
+    icon: ImageVector,
+    title: String,
+    hint: String,
+    tag: String,
+    isFirst: Boolean = false,
+    isLast: Boolean = false,
+    enabled: Boolean = true,
+    onClick: () -> Unit
+) {
+    Surface(
+        onClick = onClick,
+        enabled = enabled,
+        shape = segmentShape(isFirst, isLast),
+        color = MaterialTheme.colorScheme.surfaceContainer,
+        modifier = Modifier
+            .fillMaxWidth()
+            .testTag(tag)
+    ) {
+        Row(
+            Modifier
+                .heightIn(min = 72.dp)
+                .padding(horizontal = 20.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(16.dp)
+        ) {
+            Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+            Column {
+                Text(title, style = MaterialTheme.typography.titleMedium)
+                Text(hint, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
+    }
+}
+
+/** A connected button group: one of a few options, side by side. */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+private fun Choices(options: List<Pair<String, String>>, selected: String, tag: String, onSelect: (String) -> Unit) {
+    Row(horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween)) {
+        options.forEachIndexed { i, (value, label) ->
+            ToggleButton(
+                checked = value == selected,
+                onCheckedChange = { onSelect(value) },
+                shapes = when (i) {
+                    0 -> ButtonGroupDefaults.connectedLeadingButtonShapes()
+                    options.lastIndex -> ButtonGroupDefaults.connectedTrailingButtonShapes()
+                    else -> ButtonGroupDefaults.connectedMiddleButtonShapes()
+                },
+                contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 4.dp, vertical = 10.dp),
+                modifier = Modifier
+                    .weight(1f)
+                    .testTag("${tag}_$value")
+            ) {
+                Text(label, maxLines = 1, textAlign = TextAlign.Center)
+            }
+        }
+    }
+}
+
+@Composable
+private fun PaletteChoices(viewModel: PoetryViewModel) {
+    val dark = LocalDarkTheme.current
+    Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        AppPalette.entries.filter { it.isAvailable }.forEach { palette ->
+            val scheme = if (dark) palette.dark else palette.light
+            val isSelected = viewModel.palette == palette
+            val name = Translations.get("palette_${palette.key}", viewModel.isFarsi)
+            Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.widthIn(min = 60.dp)) {
+                ColorDot(
+                    color = if (palette == AppPalette.DYNAMIC) MaterialTheme.colorScheme.surfaceContainerHighest else scheme.primary,
+                    selected = isSelected,
+                    description = "palette_${palette.key}",
+                    onClick = { viewModel.changePalette(palette) },
+                    modifier = Modifier.size(52.dp)
+                ) {
+                    when {
+                        palette == AppPalette.DYNAMIC -> Icon(Icons.Rounded.Wallpaper, contentDescription = name, tint = MaterialTheme.colorScheme.onSurface)
+                        isSelected -> Icon(Icons.Rounded.Check, contentDescription = name, tint = scheme.onPrimary)
+                    }
+                }
+                Text(name, style = MaterialTheme.typography.labelMedium, modifier = Modifier.padding(top = 6.dp))
+            }
+        }
+    }
+}
+
+/** Font and size for the text of poems, with a line of verse to judge them by. Also shown inside a note. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun ReaderSettings(viewModel: PoetryViewModel) {
+    val isFarsi = viewModel.isFarsi
+    val colors = MaterialTheme.colorScheme
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            ReaderFont.entries.forEachIndexed { i, font ->
+                val isSelected = viewModel.readerFont == font
+                Surface(
+                    shape = if (isSelected) androidx.compose.foundation.shape.RoundedCornerShape(20.dp) else segmentShape(i == 0, i == ReaderFont.entries.lastIndex),
+                    color = if (isSelected) colors.primaryContainer else colors.surfaceContainerHighest,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("font_${font.key}")
+                ) {
+                    Row(
+                        Modifier
+                            .selectable(selected = isSelected, role = Role.RadioButton) { viewModel.changeReaderFont(font) }
+                            .heightIn(min = 60.dp)
+                            .padding(horizontal = 16.dp, vertical = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
-                        Icon(Icons.Rounded.SdCard, contentDescription = null, tint = MaterialTheme.colorScheme.onSecondaryContainer)
-                        Spacer(modifier = Modifier.width(12.dp))
+                        Text(Translations.get("font_${font.key}", isFarsi), style = MaterialTheme.typography.labelLarge)
+                        val size = MaterialTheme.typography.bodyLarge.fontSize * viewModel.readerScale
                         Text(
-                            text = viewModel.backupStatusMessage,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSecondaryContainer,
+                            "بشنو این نی چون شکایت می‌کند",
+                            style = MaterialTheme.typography.bodyLarge.copy(
+                                fontFamily = font.family,
+                                fontWeight = FontWeight.Normal,
+                                fontSize = size,
+                                lineHeight = size * font.lineHeight
+                            ),
+                            textAlign = TextAlign.End,
                             modifier = Modifier.weight(1f)
                         )
                     }
                 }
             }
         }
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Text(Translations.get("text_size", isFarsi), style = MaterialTheme.typography.labelLarge)
+            Slider(
+                value = viewModel.readerScale,
+                onValueChange = { viewModel.changeReaderScale(it) },
+                valueRange = 0.8f..1.8f,
+                steps = 9,
+                modifier = Modifier
+                    .weight(1f)
+                    .testTag("reader_scale")
+            )
+            Text(DateUtils.localizeDigits("${Math.round(viewModel.readerScale * 100)}%", isFarsi), style = MaterialTheme.typography.labelLarge)
+        }
     }
+}
+
+/** Nothing is imported before the user chose between adding to the notebook and replacing it. */
+@Composable
+private fun ImportSheet(viewModel: PoetryViewModel, pending: PendingImport, onDismiss: () -> Unit) {
+    fun tr(key: String) = Translations.get(key, viewModel.isFarsi)
+    fun run(mode: ImportMode) =
+        if (pending.isOldVersion) viewModel.importOldVersion(pending.file, mode) else viewModel.importBackup(pending.file, mode)
+
+    AppSheet(onDismiss = onDismiss, title = tr("import_how")) { close ->
+        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            ActionRow(Icons.Rounded.Restore, tr("import_merge"), tr("import_merge_hint"), "import_merge", isFirst = true) { close { run(ImportMode.MERGE) } }
+            ActionRow(Icons.Rounded.Save, tr("import_replace"), tr("import_replace_hint"), "import_replace", isLast = true) { close { run(ImportMode.REPLACE) } }
+        }
+    }
+}
+
+@Composable
+private fun PruneDialog(viewModel: PoetryViewModel) {
+    fun tr(key: String) = Translations.get(key, viewModel.isFarsi)
+    AlertDialog(
+        onDismissRequest = { viewModel.dismissPruneDialog() },
+        title = { Text(tr("prune_all_data"), color = MaterialTheme.colorScheme.error) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text(tr("prune_warning"))
+                Text(tr("prune_confirm_hint"), style = MaterialTheme.typography.bodySmall)
+                OutlinedTextField(
+                    value = viewModel.pruneConfirmText,
+                    onValueChange = { viewModel.pruneConfirmText = it },
+                    singleLine = true,
+                    placeholder = { Text("DELETE") },
+                    modifier = Modifier.fillMaxWidth()
+                )
+            }
+        },
+        confirmButton = {
+            Button(
+                onClick = { viewModel.pruneAllData() },
+                enabled = viewModel.pruneConfirmText == "DELETE",
+                colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error, contentColor = MaterialTheme.colorScheme.onError)
+            ) { Text(tr("prune_button")) }
+        },
+        dismissButton = { TextButton(onClick = { viewModel.dismissPruneDialog() }) { Text(tr("cancel")) } }
+    )
 }

@@ -17,12 +17,11 @@
 ## Comments
 - Minimal inline comments, mostly `// --- Section ---` dividers
 - `@Suppress("unused")` for intentional unused code kept for future use
-- No KDoc on internal functions
+- Short KDoc where intent or a constraint is not obvious from the name
 - Code is self-documenting by naming; comments explain intent or non-obvious logic
 
 ## Code Review
 - **No automated CI/lint** in place
 - **Defensive coding**: all `catch` blocks swallow exceptions with `e.printStackTrace()` or silent ignore
 - **No TODO convention** — comments are sparse and direct
-- **DRY violations**: markdown parsing logic duplicated between `BackupHelper` and `PoetryViewModel` — acceptable for now
 - **State management**: `mutableStateOf` with `private set` is the standard pattern

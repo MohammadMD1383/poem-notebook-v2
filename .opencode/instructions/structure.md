@@ -3,31 +3,23 @@
 ## Module Layout
 ```
 app/src/main/java/ir/mmd/androidDev/poemNotebook/
-├── MainActivity.kt                  # Single activity, Compose host, predictive back
+├── MainActivity.kt        # Single activity, Compose host, screen transitions, predictive back, shared text
 ├── data/
-│   ├── database/
-│   │   ├── AppDatabase.kt           # Room DB singleton (v2, 3 entities)
-│   │   ├── Entities.kt              # FolderEntity, NoteEntity, BlockEntity
-│   │   └── Daos.kt                  # FolderDao, NoteDao, BlockDao
-│   └── repository/
-│       ├── PoetryRepository.kt      # DB access layer (all suspend + Flow)
-│       └── BackupHelper.kt          # ZIP export/import, HTML migration
-├── ui/
-│   ├── viewmodel/
-│   │   └── PoetryViewModel.kt       # Single ViewModel, all app state
-│   ├── screens/
-│   │   ├── ExplorerScreen.kt        # File browser, folders, notes, FAB
-│   │   ├── NoteEditorScreen.kt      # Block editor, tags, share, markdown
-│   │   ├── SearchScreen.kt          # Full-text search with filters
-│   │   └── SettingsScreen.kt        # Language, theme, backup/restore
-│   ├── translation/
-│   │   └── Translations.kt          # Manual Farsi/English string maps
-│   ├── theme/
-│   │   ├── Color.kt                 # ProseLight/ProseDark palettes
-│   │   ├── Theme.kt                 # MaterialTheme wrapper
-│   │   └── Type.kt                  # Typography (minimal override)
-│   └── predictiveback/
-│       └── PredictiveBackState.kt   # Gesture state + composable helper
+│   ├── database/          # Room DB (v4), entities, DAOs, migrations
+│   ├── model/             # BlockType, ExplorerItem, SearchResultItem
+│   ├── repository/        # PoetryRepository, BackupHelper (ZIP), HtmlImporter (v1 app)
+│   ├── richtext/          # RichText + spans, inline Markdown
+│   ├── search/            # SearchEngine (pure, in memory)
+│   └── utils/             # Tags, TextNormalizer, Markdown import/export, dates, media files
+└── ui/
+    ├── viewmodel/         # PoetryViewModel: single ViewModel, all app state
+    ├── editor/            # NoteEditor (editing rules, no Android types), fields, blocks, toolbar, share image
+    ├── screens/           # Explorer, NoteEditor, Search, Settings, Trash
+    ├── components/        # Cards, sheets, dialogs, folder picker, breadcrumbs
+    ├── theme/             # Palettes, typography, reader fonts
+    ├── translation/       # Translations: Farsi/English maps with the same keys
+    └── utils/             # Drag and drop, documents and sharing
+app/schemas/               # Exported Room schemas, needed by MigrationTest
 ```
 
 ## Naming Conventions
@@ -39,8 +31,8 @@ app/src/main/java/ir/mmd/androidDev/poemNotebook/
 
 ## Architectural Pattern
 - **Single ViewModel** — `PoetryViewModel` holds all state, no screen-specific VMs
-- **Screen switching** — `activeScreen` string, not navigation graph
-- **Repository pattern** — `PoetryRepository` wraps all DAO calls, dispatches to `Dispatchers.IO`
+- **Screen switching** — `screenStack` of strings, not navigation graph
+- **Repository pattern** — `PoetryRepository` wraps all DAO calls, multi-step writes in transactions
 - **No DI** — manual `AppDatabase.getDatabase(application)` in ViewModel init
 - **BackupHelper** — static `object` with suspend functions, not injected
 
@@ -49,8 +41,8 @@ app/src/main/java/ir/mmd/androidDev/poemNotebook/
 - **LazyColumn** uses `key = { "prefix_${it.id}" }` for stable keys
 - **RTL** — `CompositionLocalProvider(LocalLayoutDirection provides layoutDirection)` at root. Let Compose's automatic layout direction handle child component order and layout mirroring; do not manually reverse elements or swap alignments/arrangements based on language flags (e.g., `isFarsi`).
 - **AutoMirrored Icons** — Use `Icons.AutoMirrored` icons directly (e.g. `Icons.AutoMirrored.Rounded.KeyboardArrowLeft`) instead of manually selecting left/right arrows based on language.
-- **Animations** — `animateFloatAsState` + `spring()` for card entrances
-- **Dialogs** — `AlertDialog` composed at screen level, driven by `var show*` booleans
+- **Animations** — take specs from `MaterialTheme.motionScheme`; notes open with a shared bounds transition
+- **Dialogs and sheets** — composed at screen level, driven by one nullable state per screen
 
 ## Import Patterns
 - `androidx.compose.material.icons.rounded.*` (extended icons)

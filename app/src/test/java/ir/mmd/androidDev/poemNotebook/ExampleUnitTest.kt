@@ -8,6 +8,7 @@ import ir.mmd.androidDev.poemNotebook.data.utils.MarkdownExporter
 import ir.mmd.androidDev.poemNotebook.data.utils.MarkdownParser
 import org.junit.Assert.*
 import org.junit.Test
+import java.util.TimeZone
 
 /**
  * Example local unit test, which will execute on the development machine (host).
@@ -85,12 +86,15 @@ class ExampleUnitTest {
 
 	@Test
 	fun testDateUtils() {
+		val zone = TimeZone.getDefault()
+		TimeZone.setDefault(TimeZone.getTimeZone("Asia/Tehran"))
 		val timestamp = 1700000000000L // Nov 15 2023
 		val gregorianDate = DateUtils.formatNoteDate(timestamp, "gregorian")
 		assertTrue(gregorianDate.contains("2023/11/15"))
 
 		val persianDate = DateUtils.formatNoteDate(timestamp, "persian")
 		assertTrue(persianDate.contains("1402/08/24"))
+		TimeZone.setDefault(zone)
 	}
 
 	@Test
