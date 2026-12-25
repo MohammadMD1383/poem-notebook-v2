@@ -1,0 +1,150 @@
+name: Release
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: Build release APK
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: gradle
+
+      - uses: android-actions/setup-android@9fc6c4e9069bf8d3d10b2204b1fb8f6ef7065407 # v3
+        with:
+          packages: 'platform-tools platforms;android-37.2 build-tools;36.0.0'
+          log-accepted-android-sdk-licenses: false
+
+      - name: Resolve and validate version
+        shell: bash
+        run: |
+          set -euo pipefail
+          version="$(sed -nE 's/^[[:space:]]*versionName[[:space:]]*=[[:space:]]*"([^"]+)".*/\1/p' app/build.gradle.kts | head -n 1)"
+          if [[ -z "$version" ]]; then
+            echo "::error::Could not read versionName from app/build.gradle.kts"
+            exit 1
+          fi
+          if [[ "$GITHUB_REF" == refs/tags/* ]]; then
+            if [[ ! "$GITHUB_REF_NAME" =~ ^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]]; then
+              echo "::error::Use a semantic version tag such as v2.0.0 (got: $GITHUB_REF_NAME)"
+              exit 1
+            fi
+            if [[ "$GITHUB_REF_NAME" != "v$version" ]]; then
+              echo "::error::Tag $GITHUB_REF_NAME does not match versionName ($version) in app/build.gradle.kts"
+              exit 1
+            fi
+            git merge-base --is-ancestor "$GITHUB_SHA" origin/main || {
+              echo "::error::Release tags must point to a commit on main"
+              exit 1
+            }
+            echo "APK_BASENAME=Poem-Notebook-$GITHUB_REF_NAME" >> "$GITHUB_ENV"
+          else
+            echo "APK_BASENAME=Poem-Notebook-v$version" >> "$GITHUB_ENV"
+          fi
+
+      - name: Test and assemble release (R8 + resource shrinking)
+        run: ./gradlew --no-daemon --no-configuration-cache :app:testDebugUnitTest :app:assembleRelease
+
+      - name: Sign and verify APK
+        shell: bash
+        env:
+          ANDROID_KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_B64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+        run: |
+          set -euo pipefail
+          tools="$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -n 1)"
+          apk="app/build/outputs/apk/release/app-release-unsigned.apk"
+          test -s "$apk"
+          test -s app/build/outputs/mapping/release/mapping.txt
+          mkdir -p dist
+          if [[ -z "${ANDROID_KEYSTORE_B64:-}" || -z "${ANDROID_KEYSTORE_PASSWORD:-}" ]]; then
+            if [[ "$GITHUB_REF" == refs/tags/* ]]; then
+              echo "::error::Missing signing secrets (ANDROID_KEYSTORE_B64 and/or ANDROID_KEYSTORE_PASSWORD)"
+              exit 1
+            fi
+            cp "$apk" "dist/${APK_BASENAME}-unsigned.apk"
+            echo "No signing secrets configured: built unsigned artifact only." >> "$GITHUB_STEP_SUMMARY"
+          else
+            umask 077
+            key="$RUNNER_TEMP/poem-notebook-release.jks"
+            aligned="$RUNNER_TEMP/poem-notebook-aligned.apk"
+            trap 'rm -f "$key" "$aligned"' EXIT
+            printf '%s' "$ANDROID_KEYSTORE_B64" | base64 --decode > "$key"
+            "$tools/zipalign" -f -P 16 4 "$apk" "$aligned"
+            "$tools/apksigner" sign \
+              --ks "$key" \
+              --ks-key-alias key0 \
+              --ks-pass env:ANDROID_KEYSTORE_PASSWORD \
+              --key-pass env:ANDROID_KEYSTORE_PASSWORD \
+              --out "dist/${APK_BASENAME}.apk" \
+              "$aligned"
+            verify_out="$("$tools/apksigner" verify --verbose --print-certs "dist/${APK_BASENAME}.apk")"
+            echo "$verify_out"
+            if grep -q 'Android Debug' <<<"$verify_out"; then
+              echo "::error::APK was signed with a debug key"
+              exit 1
+            fi
+            "$tools/zipalign" -c -P 16 4 "dist/${APK_BASENAME}.apk"
+            echo "Signed and verified release APK: \`${APK_BASENAME}.apk\`" >> "$GITHUB_STEP_SUMMARY"
+          fi
+          (cd dist && sha256sum *.apk > SHA256SUMS.txt)
+
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: poem-notebook-apk
+          path: dist/
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 14
+
+  release:
+    name: Publish GitHub Release
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: poem-notebook-apk
+          path: dist
+
+      - name: Publish APK and checksum
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          tag="$GITHUB_REF_NAME"
+          apk="dist/Poem-Notebook-${tag}.apk"
+          test -s "$apk"
+          test -s dist/SHA256SUMS.txt
+          if gh release view "$tag" >/dev/null 2>&1; then
+            echo "::notice::Release $tag already exists; leaving existing assets unchanged"
+          else
+            gh release create "$tag" "$apk" dist/SHA256SUMS.txt \
+              --verify-tag \
+              --generate-notes \
+              --title "Poem Notebook $tag"
+          fi

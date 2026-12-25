@@ -25,8 +25,8 @@ android {
       val keystorePath = System.getenv("KEYSTORE_PATH") ?: "${rootDir}/my-upload-key.jks"
       storeFile = file(keystorePath)
       storePassword = System.getenv("STORE_PASSWORD")
-      keyAlias = "upload"
-      keyPassword = System.getenv("KEY_PASSWORD")
+      keyAlias = System.getenv("KEY_ALIAS") ?: "key0"
+      keyPassword = System.getenv("KEY_PASSWORD") ?: System.getenv("STORE_PASSWORD")
     }
     create("debugConfig") {
       storeFile = file("${rootDir}/debug.keystore")
@@ -42,7 +42,13 @@ android {
       isMinifyEnabled = true
       isShrinkResources = true
       proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
-      signingConfig = signingConfigs.getByName("release")
+      // CI builds unsigned and signs with apksigner without exposing keystore secrets to Gradle;
+      // local signed builds work when STORE_PASSWORD (and optional KEYSTORE_PATH/KEY_ALIAS) is set.
+      signingConfig = if (!System.getenv("STORE_PASSWORD").isNullOrBlank()) {
+        signingConfigs.getByName("release")
+      } else {
+        null
+      }
     }
     debug {
       // signingConfig = signingConfigs.getByName("debugConfig")
